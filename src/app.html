@@ -2786,8 +2786,12 @@ $('slotRows').addEventListener('change', e => {
 function orcaParts() {
   const colors = slotColors();
   if (S.gen === 'paint' && S.tray && S.tray.trees) { // one object, the art as Orca color painting on it
-    const p = partList()[0], states = S.tray.keyColors.map(hex => hex ? slotFor(hex, colors) : 0);
-    return [{ name: p.name, extruder: slotFor(p.color, colors), mesh: p.mesh, paint: C.paintStrings(S.tray.trees, states) }];
+    // an art color that lands on the model's own filament slot is left unpainted: painted with the same
+    // filament, Orca would still treat it as a separate region, outlining it with walls of its own on every
+    // layer (a ragged border and squiggly loops around the art, worst on a face-down first layer)
+    const p = partList()[0], own = slotFor(p.color, colors);
+    const states = S.tray.keyColors.map(hex => { if (!hex) return 0; const s = slotFor(hex, colors); return s === own ? 0 : s; });
+    return [{ name: p.name, extruder: own, mesh: p.mesh, paint: C.paintStrings(S.tray.trees, states) }];
   }
   return exportParts().map(p => ({ name: p.name, extruder: slotFor(p.color, colors), mesh: p.mesh }));
 }
