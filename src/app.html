@@ -42,6 +42,8 @@
 html { height: 100%; scroll-padding-top: env(safe-area-inset-top, 0px); }
 body { margin: 0; min-height: 100%; background: var(--paper); color: var(--ink); font: 15px/1.5 var(--body); }
 button, input, select { font: inherit; color: inherit; }
+/* the open list of every dropdown follows the theme, so dark mode never shows light text on a light list */
+select option, select optgroup { background: var(--paper); color: var(--ink); }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 .app { display: grid; grid-template-columns: minmax(320px, 400px) 1fr; min-height: 100vh; }
@@ -247,7 +249,7 @@ body.painting #preview, body.painting #glView canvas { cursor: cell; }
 .swatches button.flat { background: repeating-linear-gradient(45deg, var(--paper) 0 4px, var(--line) 4px 8px); }
 .region .spool { grid-column: 2; font-size: 12.5px; color: var(--muted); margin-top: -2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .base-row .spool { color: var(--muted); font-size: 12.5px; }
-.base-row .base-sel { margin-left: auto; max-width: 52%; font-size: 13px; }
+.base-row .base-sel { margin-left: auto; max-width: 52%; background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; font-size: 13.5px; cursor: pointer; }
 input[type=color]:not([data-native]) { cursor: pointer; }
 .sp-back { position: fixed; inset: 0; z-index: 50; background: rgba(10,12,15,.55); display: grid; place-items: center; padding: 16px; }
 .sp { width: min(560px, 100%); max-height: min(720px, calc(100vh - 32px)); display: flex; flex-direction: column; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 20px 50px rgba(0,0,0,.4); overflow: hidden; }
