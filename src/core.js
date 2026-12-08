@@ -728,6 +728,56 @@
   //       holePos ('top'|'top-left'|'top-right'|'left'|'right'|'none'), holeDiaMM, ringWallMM, smoothMM,
   //       layerOf[label] -> layer id | -1, layers [{id}], marginLayer (id | -1: surround prints in the base filament),
   //       throughIds [layer id] (colours that also fill the body underneath them)
+  // ---- background patterns: inside(X, Y) in mm (Y up), true where the pattern's filament goes ----
+  function makePattern(o) {
+    const s = Math.max(2, o.spacingMM || 8), w = Math.max(0.4, Math.min(o.lineMM || 1, s * 0.6));
+    const a = (o.angleDeg || 0) * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a);
+    const rot = (X, Y) => [X * ca + Y * sa, -X * sa + Y * ca];
+    const band = (v, per) => { const m = ((v % per) + per) % per; return m < w; }; // a line of width w every per
+    switch (o.kind) {
+      case 'stripes': return (X, Y) => band(rot(X, Y)[1], s);
+      case 'grid': return (X, Y) => { const [u, v] = rot(X, Y); return band(u, s) || band(v, s); };
+      case 'checker': return (X, Y) => { const [u, v] = rot(X, Y); return (Math.floor(u / s) + Math.floor(v / s)) % 2 === 0; };
+      case 'dots': return (X, Y) => { const [u, v] = rot(X, Y), row = Math.floor(v / s), off = row % 2 ? s / 2 : 0;
+        const du = ((u - off) % s + s) % s - s / 2, dv = ((v % s) + s) % s - s / 2; return Math.hypot(du, dv) < Math.max(w, s * 0.22); };
+      case 'waves': return (X, Y) => { const [u, v] = rot(X, Y); return band(v - s * 0.3 * Math.sin(u * 2 * Math.PI / (s * 3)), s); };
+      case 'chevron': return (X, Y) => { const [u, v] = rot(X, Y), t = ((u % s) + s) % s; return band(v - Math.abs(t - s / 2) * 0.9, s); };
+      case 'bricks': return (X, Y) => { const [u, v] = rot(X, Y), h = s / 2, row = Math.floor(v / h);
+        return band(v, h) || band(u + (row % 2 ? s / 2 : 0), s); };
+      case 'honeycomb': return (X, Y) => {
+        // hexagon cells (flat top) of width s; a line where a point is within w/2 of a cell edge
+        const R = s / Math.sqrt(3), [u, v] = rot(X, Y);
+        const q = (2 / 3 * u) / R, r = (-1 / 3 * u + Math.sqrt(3) / 3 * v) / R;
+        let cx = q, cz = r, cy = -q - r, rx = Math.round(cx), ry = Math.round(cy), rz = Math.round(cz);
+        const dx = Math.abs(rx - cx), dy = Math.abs(ry - cy), dz = Math.abs(rz - cz);
+        if (dx > dy && dx > dz) rx = -ry - rz; else if (dy > dz) ry = -rx - rz; else rz = -rx - ry;
+        const hx = R * 1.5 * rx, hy = R * Math.sqrt(3) * (rz + rx / 2), px = u - hx, py = v - hy;
+        const ap = R * Math.sqrt(3) / 2, n = Math.max(Math.abs(py), Math.abs(py / 2 + px * Math.sqrt(3) / 2), Math.abs(py / 2 - px * Math.sqrt(3) / 2));
+        return ap - n < w / 2; };
+      case 'wood': {
+        // plank grain: long, gently wandering lines at uneven spacing, broken here and there, bending round a few knots
+        const rnd = mulberry32((o.seed >>> 0) || 7), rows = new Map(), knots = [];
+        const span = 600, nk = Math.max(2, Math.round((o.areaMM2 || 30000) / 9000));
+        for (let k = 0; k < nk; k++) knots.push({ x: (rnd() - 0.5) * (o.widthMM || 240), y: (rnd() - 0.5) * (o.heightMM || 140), rx: s * (0.7 + 0.5 * rnd()), ry: s * (0.35 + 0.2 * rnd()) });
+        const row = k => { if (!rows.has(k)) { const r2 = mulberry32(((o.seed >>> 0) || 7) * 977 + k * 7919 + 13);
+          rows.set(k, { j: (r2() - 0.5) * s * 0.5, f1: 0.02 + r2() * 0.03, f2: 0.05 + r2() * 0.06, p1: r2() * 6.3, p2: r2() * 6.3, a1: s * (0.06 + r2() * 0.08), seg: 25 + r2() * 45, off: r2() * span, gap: 0.12 + r2() * 0.12 }); }
+          return rows.get(k); };
+        return (X, Y) => {
+          let [u, v] = rot(X, Y);
+          // knots: rings round each knot, and the grain pushed aside around it
+          for (const K of knots) { const ex = (u - K.x) / K.rx, ey = (v - K.y) / K.ry, e = Math.hypot(ex, ey);
+            if (e < 1.1) { const ring = Math.abs(e - 0.45) * K.ry < w / 2 || Math.abs(e - 0.9) * K.ry < w / 2; return ring; }
+            if (e < 2.6) v -= Math.sign(v - K.y || 1) * K.ry * 1.1 * Math.exp(-(e - 1.1) * 1.6); }
+          const k = Math.round(v / s), R0 = row(k);
+          const yl = k * s + R0.j + R0.a1 * Math.sin(u * R0.f1 + R0.p1) + R0.a1 * 0.5 * Math.sin(u * R0.f2 + R0.p2);
+          if (Math.abs(v - yl) >= w / 2) return false;
+          const t = ((u + R0.off) % R0.seg + R0.seg) % R0.seg; return t > R0.seg * R0.gap; // short breaks in the grain
+        };
+      }
+    }
+    return () => false;
+  }
+
   function buildKeychain(prep, opts, triangulate) {
     const aw = prep.width, ah = prep.height, acx = (aw - 1) / 2, acy = (ah - 1) / 2;
     const S = opts.sizeMM, shape = opts.shape || 'outline', rimW = Math.max(0, opts.rimWidthMM || 0), m = Math.max(0, opts.marginMM) + rimW;
@@ -738,8 +788,18 @@
     else { sh = kcShape(shape, S, { w: opts.rectWMM, h: opts.rectHMM, corner: opts.cornerMM }); bw = sh.w; bh = sh.h; }
     // room for the ring tab and its fillet, and for the gap-filling dilation to grow and shrink back cleanly
     const pad = Math.max(hole ? 2 * Ro + gap + 2 : 0, shape === 'outline' ? Math.max(0, opts.fillGapsMM || 0) + 1 : 0) + 3;
-    const res = Math.max(0.05, (Math.max(bw, bh) + 2 * pad) / 800);
-    const W = Math.ceil((bw + 2 * pad) / res) + 2, H = Math.ceil((bh + 2 * pad) / res) + 2, N = W * H, cx = (W - 1) / 2, cy = (H - 1) / 2;
+    // slide-in key for the hand soap holder: the plate's back carries a dovetail that runs in the holder's rails.
+    // k0 is where the key starts (mm, measured up from the plate's centre); the counter is STOP below it.
+    const SK = opts.slideKey ? Object.assign({ lenMM: 126, backMM: 71, frontMM: 68, thickMM: 3, neckMM: 0.4, stopMM: 3, floorMM: 0.5, valign: 'center' }, opts.slideKey) : null;
+    let k0 = 0, gw = bw, gh = bh;
+    if (SK) {
+      const lo = -bh / 2, lowest = k0b => k0b - SK.stopMM + SK.floorMM; // the art may come no lower than this
+      k0 = SK.valign === 'bottom' ? lo + SK.stopMM - SK.floorMM : -SK.lenMM / 2;
+      if (lo < lowest(k0)) k0 = lo + SK.stopMM - SK.floorMM;       // tall art: never let it reach the counter
+      gw = Math.max(bw, SK.backMM + 2); gh = 2 * Math.max(bh / 2, Math.abs(k0), Math.abs(k0 + SK.lenMM)) + 2;
+    }
+    const res = Math.max(0.05, (Math.max(gw, gh) + 2 * pad) / 800);
+    const W = Math.ceil((gw + 2 * pad) / res) + 2, H = Math.ceil((gh + 2 * pad) / res) + 2, N = W * H, cx = (W - 1) / 2, cy = (H - 1) / 2;
     const Xof = x => (x - cx) * res, Yof = y => (cy - y) * res;
     let body = new Uint8Array(N);
     if (shape === 'outline') {
@@ -774,6 +834,12 @@
       for (let y = Math.max(0, Math.floor(cy - rp - 1)); y <= Math.min(H - 1, Math.ceil(cy + rp + 1)); y++)
         for (let x = Math.max(0, Math.floor(cx - rp - 1)); x <= Math.min(W - 1, Math.ceil(cx + rp + 1)); x++)
           if (Math.hypot(x - cx, y - cy) <= rp) body[y * W + x] = 0;
+    }
+    // the plate always covers the key's face: where the art is narrower, the surround fills in behind it
+    if (SK) {
+      for (let y = 0; y < H; y++) { const Y = Yof(y); if (Y < k0 || Y > k0 + SK.lenMM) continue;
+        for (let x = 0; x < W; x++) if (Math.abs(Xof(x)) <= SK.frontMM / 2) body[y * W + x] = 1; }
+      body = fillHoles(body, W, H);
     }
     // art labels, kept a little inside the edge
     const inv2 = new Uint8Array(N); for (let i = 0; i < N; i++) inv2[i] = body[i] ? 0 : 1;
@@ -934,6 +1000,20 @@
       }
       fillers = placed.length;
     }
+    // a background pattern over the open face (wood grain, stripes, honeycomb...), as one extra colour part.
+    // It keeps clear of the art, the fillers and the edge, and its lines are never thinner than the line width.
+    let patterned = 0;
+    if (opts.pattern && opts.pattern.kind && opts.pattern.layerId != null && idSet.has(opts.pattern.layerId)) {
+      const Pt = opts.pattern, PID = Pt.layerId, inside = makePattern(Object.assign({ widthMM: bw, heightMM: bh, areaMM2: bw * bh }, Pt));
+      const edgeM = new Uint8Array(N), artM = new Uint8Array(N);
+      for (let i = 0; i < N; i++) { edgeM[i] = inner[i] < 0.5 ? 1 : 0; artM[i] = lab[i] >= 0 ? 1 : 0; }
+      const dEdge = edt(edgeM, W, H), dArt = edt(artM, W, H);
+      const edgePx = Math.max(0, Pt.edgeMM == null ? 1.5 : Pt.edgeMM) / res, gapPx = Math.max(0, Pt.gapMM == null ? 1.5 : Pt.gapMM) / res;
+      for (let y = 0; y < H; y++) { const Y = Yof(y);
+        for (let x = 0; x < W; x++) { const i = y * W + x;
+          if (lab[i] >= 0 || dEdge[i] < edgePx || dArt[i] < gapPx) continue;
+          if (inside(Xof(x), Y)) { lab[i] = PID; patterned++; } } }
+    }
     // partition: each colour, the surround/face, the rim, and the background
     const fields = new Map(), ind = new Float32Array(N), artSum = new Float32Array(N);
     for (const id of idSet) {
@@ -1004,6 +1084,31 @@
       const rz = Math.min(opts.recess.depthMM, Math.max(0.2, roof));
       cuts.push({ cov: blurField(erodeMask(fp, W, H, opts.recess.insetMM / res), W, H, Math.max(0.8, sPx)), z0: 0, z1: rz });
     }
+    // keyhole hangers on the back (signs): a round hole with a slot running up from it through a thin lip, over a
+    // wider channel that takes the screw head. The channel's top end is angled so it prints face down without
+    // supports. Positions are measured from the board's centre, in mm.
+    if (opts.keyholes && opts.keyholes.count > 0) {
+      const kh = Object.assign({ headMM: 9, slotMM: 4.5, travelMM: 10, lipMM: 1.2, channelMM: 2.75, fromTopMM: 30, spacingMM: 140 }, opts.keyholes);
+      const top = bh / 2, hy = top - Math.max(kh.headMM / 2 + 2, Math.min(kh.fromTopMM, top - 4));
+      const xs = kh.count >= 2 ? [-kh.spacingMM / 2, kh.spacingMM / 2] : [0];
+      const z1 = kh.lipMM + kh.channelMM;
+      if (z1 > roof) warnings.push(`The keyholes need the body to be at least ${(z1 + 0.4 + dep).toFixed(1)} mm thick. Raise the thickness or the keyholes are made shallower.`);
+      const zc = Math.min(z1, roof);
+      // signed distance to a vertical capsule from (x, ya) to (x, yb) with radius r
+      const capsule = (X, Y, x, ya, yb, r) => { const t = Math.max(ya, Math.min(yb, Y)); return Math.hypot(X - x, Y - t) - r; };
+      const covOf = sd => { const cov = new Float32Array(N); for (let y = 0; y < H; y++) { const Y = Yof(y); for (let x = 0; x < W; x++) { const v = Math.max(0, Math.min(1, 0.5 - sd(Xof(x), Y) / res)); if (v) cov[y * W + x] = v; } } return cov; };
+      // the lip: head hole plus the slot the screw slides up into
+      cuts.push({ z0: 0, z1: Math.min(kh.lipMM, zc), cov: covOf((X, Y) => Math.min(...xs.map(x => Math.min(Math.hypot(X - x, Y - hy) - kh.headMM / 2, capsule(X, Y, x, hy, hy + kh.travelMM, kh.slotMM / 2))))) });
+      // the channel, in steps: shortest at the lip, full length at the bottom of the channel (a ~40 degree slope)
+      if (zc > kh.lipMM + 0.05) {
+        const steps = 5, slope = kh.headMM / 2 - kh.slotMM / 2;
+        for (let k = 0; k < steps; k++) {
+          const za = kh.lipMM + (zc - kh.lipMM) * k / steps, zb = kh.lipMM + (zc - kh.lipMM) * (k + 1) / steps;
+          const end = hy + kh.travelMM - slope * (1 - (k + 0.5) / steps);
+          cuts.push({ z0: za, z1: zb, cov: covOf((X, Y) => Math.min(...xs.map(x => capsule(X, Y, x, hy, end, kh.headMM / 2)))) });
+        }
+      }
+    }
     // body below the colours, sliced wherever a cut starts or stops, and split into the through-colour zones
     const zoneMeshes = new Map();
     if (Tb > 0) {
@@ -1057,6 +1162,47 @@
       const shells = (shp.length ? [extrudeShapes(shp, Tb, T, triangulate)] : []).concat(below);
       out.push({ id: L.id, mesh: shells.length > 1 ? concatMeshes(shells) : shells[0], shells: shells.length > 1 ? shells : undefined, shapes: shp, top: shp.length ? T : Tb });
     }
+    // a dovetail plate (soap holder front plate): the board is the plate's front face; the long sides lean out to
+    // the wider back so it slides in the holder's rails. The lean is added as a wedge along each side, overlapping
+    // the body a little so the pieces fuse; below the colours it goes with the body, at colour depth with the face.
+    if (opts.dovetail && opts.dovetail.backMM > bw) {
+      const X0 = cx * res, Y0 = cy * res - bh / 2, Y1 = cy * res + bh / 2, hf = bw / 2, hb = opts.dovetail.backMM / 2, ov = 0.5;
+      const yz = (prof, ya, yb) => { const m = extrudeShapes([{ outer: prof, holes: [] }], ya, yb, triangulate), p = m.positions;
+        for (let i = 0; i < p.length; i += 3) { const t = p[i + 1]; p[i + 1] = p[i + 2]; p[i + 2] = t; }
+        const ix = m.indices; for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; } return m; };
+      // the side's x at height z: hb at the back (z=0), hf at the face (z=T)
+      const xAt = z => hb - (hb - hf) * z / T;
+      const wedge = (z0, z1, sgn) => { const a = sgn * (hf - ov), b0 = sgn * xAt(z0), b1 = sgn * xAt(z1);
+        const pts = [[X0 + a, z0], [X0 + b0, z0], [X0 + b1, z1], [X0 + a, z1]]; return yz(sgn > 0 ? pts : pts.slice().reverse(), Y0, Y1); };
+      const own = id => { let o = out.find(q => q.id === id); if (!o) { o = { id, mesh: null, shells: [], shapes: [], top: id === 'base' ? Tb : T }; out.push(o); } if (!o.shells) o.shells = [o.mesh]; return o; };
+      const lower = Tb > 0 ? [wedge(0, Tb, 1), wedge(0, Tb, -1)] : [];
+      const upper = [wedge(Tb, T, 1), wedge(Tb, T, -1)];
+      const faceId = opts.marginLayer != null && opts.marginLayer >= 0 && out.some(q => q.id === opts.marginLayer) ? opts.marginLayer : 'base';
+      if (lower.length) { const b = own('base'); b.shells = b.shells.filter(Boolean).concat(lower); b.mesh = concatMeshes(b.shells); }
+      const f = own(faceId); f.shells = f.shells.filter(Boolean).concat(upper); f.mesh = concatMeshes(f.shells);
+    }
+    // the key on the back: a dovetail (narrow at the plate, wide at the holder wall) on a thin neck, so the art
+    // itself sits just clear of the rail lips and can overhang the holder on every side. Built below z=0, then
+    // everything is lifted so the key's back is on the bed (the face-down flip puts the art on the bed instead).
+    let lift = 0;
+    if (SK) {
+      const X0 = cx * res, Y0 = cy * res + k0, Y1 = Y0 + SK.lenMM, zB = -(SK.neckMM + SK.thickMM), zF = -SK.neckMM;
+      const yz = (prof, ya, yb) => { // extrude an (x,z) profile along y
+        const m = extrudeShapes([{ outer: prof, holes: [] }], ya, yb, triangulate), p = m.positions;
+        for (let i = 0; i < p.length; i += 3) { const t = p[i + 1]; p[i + 1] = p[i + 2]; p[i + 2] = t; }
+        const ix = m.indices; for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; }
+        return m;
+      };
+      const hb = SK.backMM / 2, hf = SK.frontMM / 2;
+      const key = yz([[X0 - hb, zB], [X0 + hb, zB], [X0 + hf, zF], [X0 - hf, zF]], Y0, Y1);
+      const neck = yz([[X0 - hf, zF], [X0 + hf, zF], [X0 + hf, 0.01], [X0 - hf, 0.01]], Y0, Y1);
+      const backer = opts.marginLayer != null && opts.marginLayer >= 0 ? out.find(o => o.id === opts.marginLayer) : out.find(o => o.id === 'base');
+      if (backer) { backer.shells = (backer.shells || [backer.mesh]).concat([key, neck]); backer.mesh = concatMeshes(backer.shells); }
+      else out.unshift({ id: 'base', mesh: concatMeshes([key, neck]), shells: [key, neck], shapes: [], top: 0 });
+      lift = SK.neckMM + SK.thickMM;
+      for (const o of out) { for (const m of (o.shells || [o.mesh])) { const p = m.positions; for (let i = 2; i < p.length; i += 3) p[i] += lift; }
+        if (o.shells) o.mesh = concatMeshes(o.shells); o.top += lift; }
+    }
     // grid -> mm happened in loopsToShapes with y measured from the bottom row; recentre on the bounding box
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const o of out) { const p = o.mesh.positions; for (let i = 0; i < p.length; i += 3) { if (p[i] < x0) x0 = p[i]; if (p[i] > x1) x1 = p[i]; if (p[i + 1] < y0) y0 = p[i + 1]; if (p[i + 1] > y1) y1 = p[i + 1]; } }
@@ -1065,7 +1211,7 @@
     // final mm -> grid mm: X_grid = X + mx - cx*res ; Y_grid = Y + my - (H-1-cy)*res
     const ox = mx - cx * res, oy = my - (H - 1 - cy) * res;
     const toArt = (X, Y) => [((X + ox) - artCX) / kArt + acx, acy - ((Y + oy) - artCY) / kArt];
-    let zTop = T; for (const o of out) if (o.top > zTop) zTop = o.top;
+    let zTop = T + lift; for (const o of out) if (o.top > zTop) zTop = o.top;
     return { parts: out, size: [x1 - x0, y1 - y0], height: zTop, mmPerPx: kArt, hole: !!P, pockets: pockets.length, pauseZ, fillers, thinFixed, thinChanged, warnings, map: { toArt } };
   }
 

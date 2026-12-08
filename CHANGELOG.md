@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.1.0
+
+### New
+- **Background patterns** for every flat generator (keychain, magnet, coaster, bookmark, flat model, dust cover, soap holder plate, sign): wood grain, stripes, grid, checkerboard, polka dots, honeycomb, bricks, waves or chevron over the open face around the art, flush with the surface in their own filament. Set the spacing, line width and angle; wood grain has knots and a Shuffle button for a new grain.
+- **Sign** generator: a wall sign, 240 × 140 × 6 mm with 10 mm rounded corners by default, and any width, height and corner rounding you like. Hangers: keyholes on the back (two near the top corners, or one in the middle), a rounded loop above the top edge for a nail, hook or ribbon (hole and loop width adjustable), or none: a 9 mm hole for the screw head and a slot running up from it, over a channel with an angled end so it prints face down without supports. Add a picture, text, or both; text alone works too, and the text box now takes up to 160 characters over several lines.
+- **Soap holder plate** generator: front plates for the hand soap holder. The plate is always the print-tested blank plate (68 × 126 mm on the front, 71 mm across the back, 3 mm thick, with angled sides that slide into the holder's rails), with the art inlaid into its front face. The art never goes past the plate; size and move it with the art controls. Prints face down, no supports.
+- The rail holder (76 × 60 × 129 mm, for a bottle about 70 × 51 mm and 126 mm tall up to the cap) and a blank plate are one-click STL downloads. Both are the print-tested versions.
+- **Base filament dropdown:** the base can be set to *Same as* any color already in the model (one less filament to load), or to any other filament, without relying on the automatic pick.
+
+### Fixed
+- **Paint a model:** an art color set to the model's own filament slot is left unpainted. Painted with the same filament, Orca still outlined it as a separate region on every layer, leaving a ragged border and squiggly loops around the art, worst on a face-down first layer.
+
 ## 2.0.1
 
 ### New
