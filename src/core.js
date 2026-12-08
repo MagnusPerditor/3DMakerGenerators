@@ -728,6 +728,56 @@
   //       holePos ('top'|'top-left'|'top-right'|'left'|'right'|'none'), holeDiaMM, ringWallMM, smoothMM,
   //       layerOf[label] -> layer id | -1, layers [{id}], marginLayer (id | -1: surround prints in the base filament),
   //       throughIds [layer id] (colours that also fill the body underneath them)
+  // ---- background patterns: inside(X, Y) in mm (Y up), true where the pattern's filament goes ----
+  function makePattern(o) {
+    const s = Math.max(2, o.spacingMM || 8), w = Math.max(0.4, Math.min(o.lineMM || 1, s * 0.6));
+    const a = (o.angleDeg || 0) * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a);
+    const rot = (X, Y) => [X * ca + Y * sa, -X * sa + Y * ca];
+    const band = (v, per) => { const m = ((v % per) + per) % per; return m < w; }; // a line of width w every per
+    switch (o.kind) {
+      case 'stripes': return (X, Y) => band(rot(X, Y)[1], s);
+      case 'grid': return (X, Y) => { const [u, v] = rot(X, Y); return band(u, s) || band(v, s); };
+      case 'checker': return (X, Y) => { const [u, v] = rot(X, Y); return (Math.floor(u / s) + Math.floor(v / s)) % 2 === 0; };
+      case 'dots': return (X, Y) => { const [u, v] = rot(X, Y), row = Math.floor(v / s), off = row % 2 ? s / 2 : 0;
+        const du = ((u - off) % s + s) % s - s / 2, dv = ((v % s) + s) % s - s / 2; return Math.hypot(du, dv) < Math.max(w, s * 0.22); };
+      case 'waves': return (X, Y) => { const [u, v] = rot(X, Y); return band(v - s * 0.3 * Math.sin(u * 2 * Math.PI / (s * 3)), s); };
+      case 'chevron': return (X, Y) => { const [u, v] = rot(X, Y), t = ((u % s) + s) % s; return band(v - Math.abs(t - s / 2) * 0.9, s); };
+      case 'bricks': return (X, Y) => { const [u, v] = rot(X, Y), h = s / 2, row = Math.floor(v / h);
+        return band(v, h) || band(u + (row % 2 ? s / 2 : 0), s); };
+      case 'honeycomb': return (X, Y) => {
+        // hexagon cells (flat top) of width s; a line where a point is within w/2 of a cell edge
+        const R = s / Math.sqrt(3), [u, v] = rot(X, Y);
+        const q = (2 / 3 * u) / R, r = (-1 / 3 * u + Math.sqrt(3) / 3 * v) / R;
+        let cx = q, cz = r, cy = -q - r, rx = Math.round(cx), ry = Math.round(cy), rz = Math.round(cz);
+        const dx = Math.abs(rx - cx), dy = Math.abs(ry - cy), dz = Math.abs(rz - cz);
+        if (dx > dy && dx > dz) rx = -ry - rz; else if (dy > dz) ry = -rx - rz; else rz = -rx - ry;
+        const hx = R * 1.5 * rx, hy = R * Math.sqrt(3) * (rz + rx / 2), px = u - hx, py = v - hy;
+        const ap = R * Math.sqrt(3) / 2, n = Math.max(Math.abs(py), Math.abs(py / 2 + px * Math.sqrt(3) / 2), Math.abs(py / 2 - px * Math.sqrt(3) / 2));
+        return ap - n < w / 2; };
+      case 'wood': {
+        // plank grain: long, gently wandering lines at uneven spacing, broken here and there, bending round a few knots
+        const rnd = mulberry32((o.seed >>> 0) || 7), rows = new Map(), knots = [];
+        const span = 600, nk = Math.max(2, Math.round((o.areaMM2 || 30000) / 9000));
+        for (let k = 0; k < nk; k++) knots.push({ x: (rnd() - 0.5) * (o.widthMM || 240), y: (rnd() - 0.5) * (o.heightMM || 140), rx: s * (0.7 + 0.5 * rnd()), ry: s * (0.35 + 0.2 * rnd()) });
+        const row = k => { if (!rows.has(k)) { const r2 = mulberry32(((o.seed >>> 0) || 7) * 977 + k * 7919 + 13);
+          rows.set(k, { j: (r2() - 0.5) * s * 0.5, f1: 0.02 + r2() * 0.03, f2: 0.05 + r2() * 0.06, p1: r2() * 6.3, p2: r2() * 6.3, a1: s * (0.06 + r2() * 0.08), seg: 25 + r2() * 45, off: r2() * span, gap: 0.12 + r2() * 0.12 }); }
+          return rows.get(k); };
+        return (X, Y) => {
+          let [u, v] = rot(X, Y);
+          // knots: rings round each knot, and the grain pushed aside around it
+          for (const K of knots) { const ex = (u - K.x) / K.rx, ey = (v - K.y) / K.ry, e = Math.hypot(ex, ey);
+            if (e < 1.1) { const ring = Math.abs(e - 0.45) * K.ry < w / 2 || Math.abs(e - 0.9) * K.ry < w / 2; return ring; }
+            if (e < 2.6) v -= Math.sign(v - K.y || 1) * K.ry * 1.1 * Math.exp(-(e - 1.1) * 1.6); }
+          const k = Math.round(v / s), R0 = row(k);
+          const yl = k * s + R0.j + R0.a1 * Math.sin(u * R0.f1 + R0.p1) + R0.a1 * 0.5 * Math.sin(u * R0.f2 + R0.p2);
+          if (Math.abs(v - yl) >= w / 2) return false;
+          const t = ((u + R0.off) % R0.seg + R0.seg) % R0.seg; return t > R0.seg * R0.gap; // short breaks in the grain
+        };
+      }
+    }
+    return () => false;
+  }
+
   function buildKeychain(prep, opts, triangulate) {
     const aw = prep.width, ah = prep.height, acx = (aw - 1) / 2, acy = (ah - 1) / 2;
     const S = opts.sizeMM, shape = opts.shape || 'outline', rimW = Math.max(0, opts.rimWidthMM || 0), m = Math.max(0, opts.marginMM) + rimW;
@@ -949,6 +999,20 @@
           }
       }
       fillers = placed.length;
+    }
+    // a background pattern over the open face (wood grain, stripes, honeycomb...), as one extra colour part.
+    // It keeps clear of the art, the fillers and the edge, and its lines are never thinner than the line width.
+    let patterned = 0;
+    if (opts.pattern && opts.pattern.kind && opts.pattern.layerId != null && idSet.has(opts.pattern.layerId)) {
+      const Pt = opts.pattern, PID = Pt.layerId, inside = makePattern(Object.assign({ widthMM: bw, heightMM: bh, areaMM2: bw * bh }, Pt));
+      const edgeM = new Uint8Array(N), artM = new Uint8Array(N);
+      for (let i = 0; i < N; i++) { edgeM[i] = inner[i] < 0.5 ? 1 : 0; artM[i] = lab[i] >= 0 ? 1 : 0; }
+      const dEdge = edt(edgeM, W, H), dArt = edt(artM, W, H);
+      const edgePx = Math.max(0, Pt.edgeMM == null ? 1.5 : Pt.edgeMM) / res, gapPx = Math.max(0, Pt.gapMM == null ? 1.5 : Pt.gapMM) / res;
+      for (let y = 0; y < H; y++) { const Y = Yof(y);
+        for (let x = 0; x < W; x++) { const i = y * W + x;
+          if (lab[i] >= 0 || dEdge[i] < edgePx || dArt[i] < gapPx) continue;
+          if (inside(Xof(x), Y)) { lab[i] = PID; patterned++; } } }
     }
     // partition: each colour, the surround/face, the rim, and the background
     const fields = new Map(), ind = new Float32Array(N), artSum = new Float32Array(N);

@@ -733,6 +733,34 @@ input[type=color]:not([data-native]) { cursor: pointer; }
       <p class="hint" id="fHint">Shapes fill the open face around the art, flush with the surface, in their own filament.</p>
       </div>
       </div>
+      <div id="kPatSec">
+      <div class="sub-h">Background pattern</div>
+      <div class="field">
+        <label for="pKind">Pattern</label>
+        <select id="pKind"><option value="" selected>None</option><option value="wood">Wood grain</option><option value="stripes">Stripes</option><option value="grid">Grid</option><option value="checker">Checkerboard</option><option value="dots">Polka dots</option><option value="honeycomb">Honeycomb</option><option value="bricks">Bricks</option><option value="waves">Waves</option><option value="chevron">Chevron</option></select>
+      </div>
+      <div id="pFields" hidden>
+      <div class="field">
+        <label for="pSpace">Spacing</label><span class="num"><input type="number" id="pSpaceNum" min="3" max="40" step="0.5" value="10" inputmode="decimal" aria-label="Spacing"><span>mm</span></span>
+        <input type="range" id="pSpace" min="3" max="40" step="0.5" value="10">
+      </div>
+      <div class="field" id="pLineField">
+        <label for="pLine">Line width</label><span class="num"><input type="number" id="pLineNum" min="0.6" max="6" step="0.1" value="1.2" inputmode="decimal" aria-label="Line width"><span>mm</span></span>
+        <input type="range" id="pLine" min="0.6" max="6" step="0.1" value="1.2">
+      </div>
+      <div class="field" id="pAngleField">
+        <label for="pAngle">Angle</label><span class="num"><input type="number" id="pAngleNum" min="0" max="180" step="5" value="0" inputmode="decimal" aria-label="Angle"><span>°</span></span>
+        <input type="range" id="pAngle" min="0" max="180" step="5" value="0">
+      </div>
+      <div class="field">
+        <label for="pFil">Pattern filament</label>
+        <select id="pFil"></select>
+      </div>
+      <input type="hidden" id="pSeed" value="7">
+      <div class="btns" id="pShuffleRow" style="margin-top:8px"><button type="button" class="btn" id="pShuffle">Shuffle <small>new grain and knots</small></button></div>
+      <p class="hint">The pattern covers the open face around the art, flush with the surface, in its own filament. It keeps a small gap from the art and the edge. Keep the line width at about twice your nozzle size or more so it prints cleanly.</p>
+      </div>
+      </div>
       <div id="kCoastSec" hidden>
       <div class="sub-h">Rim</div>
       <div class="field" id="qRimWField">
@@ -1237,6 +1265,7 @@ function usedFilaments() {
   if (rv === 'c' && S.rimCustom[S.gen]) set.add(S.rimCustom[S.gen].color.toLowerCase());
   if (S.gen === 'coaster') set.add(rimFill('coasterRim').toLowerCase());
   if (fillOn()) set.add(rimFill('filler').toLowerCase());
+  if (patOn()) set.add(rimFill('pattern').toLowerCase());
   if (hasText()) set.add(textFill().toLowerCase());
   return [...set];
 }
@@ -1249,10 +1278,10 @@ function renderTally() {
 $('baseColor').addEventListener('input', () => { if (S.gen === 'paint') S.pmBaseChosen = true; S.baseSpool = S.pickedSpool || null; $('baseSpool').textContent = S.baseSpool ? '· ' + spoolLabel(S.baseSpool) : ''; refreshSwatches(); drawPreview(); scheduleBuild(); });
 
 // ---------- rim / border wall filament (may be a filament no art region uses) ----------
-const freshRimCustom = () => ({ tray: null, coin: null, keychain: null, magnet: null, coaster: null, bookmark: null, cookie: null, flat: null, dust: null, soap: null, sign: null, paint: null, coasterRim: null, filler: null });
+const freshRimCustom = () => ({ tray: null, coin: null, keychain: null, magnet: null, coaster: null, bookmark: null, cookie: null, flat: null, dust: null, soap: null, sign: null, paint: null, coasterRim: null, filler: null, pattern: null });
 S.rimCustom = freshRimCustom();
 // one filament slot per rim-like part; keychain, magnet and coaster share the surround/face selector
-const RIM_SEL = { tray: 'rimStyle', coin: 'cRimFil', keychain: 'kRimFil', magnet: 'kRimFil', coaster: 'kRimFil', bookmark: 'kRimFil', cookie: 'kRimFil', flat: 'kRimFil', dust: 'kRimFil', soap: 'kRimFil', sign: 'kRimFil', paint: 'kRimFil', coasterRim: 'qRimFil', filler: 'fFil' };
+const RIM_SEL = { tray: 'rimStyle', coin: 'cRimFil', keychain: 'kRimFil', magnet: 'kRimFil', coaster: 'kRimFil', bookmark: 'kRimFil', cookie: 'kRimFil', flat: 'kRimFil', dust: 'kRimFil', soap: 'kRimFil', sign: 'kRimFil', paint: 'kRimFil', coasterRim: 'qRimFil', pattern: 'pFil', filler: 'fFil' };
 function rimCustomLabel(g) { const c = S.rimCustom[g]; return c.spool ? spoolLabel(c.spool) : 'Custom ' + colorName(c.color).toLowerCase(); }
 const rimSelect = () => $(RIM_SEL[S.gen]);
 function rimFill(g) {
@@ -1293,11 +1322,11 @@ function renderRimOptions() {
   ts.innerHTML = '<option value="-1">Own filament</option>' + owners.map(([r, i]) => `<option value="${i}">Same as ${escapeHtml(r.name)}</option>`).join('');
   ts.value = [...ts.options].some(o => o.value === tprev) ? tprev : '-1';
   syncTextFil();
-  for (const g of ['coin', FLAT.has(S.gen) ? S.gen : 'keychain', 'coasterRim', 'filler']) {
+  for (const g of ['coin', FLAT.has(S.gen) ? S.gen : 'keychain', 'coasterRim', 'filler', 'pattern']) {
     const cs = $(RIM_SEL[g]), cprev = cs.value;
     cs.innerHTML = '<option value="-1">Same as base</option>' + owners.map(([r, i]) => `<option value="${i}">${escapeHtml(r.name)}</option>`).join('') + cust(g);
     if ([...cs.options].some(o => o.value === cprev)) cs.value = cprev;
-    else if (g === 'filler') { // default: the art color that stands out most from the base
+    else if (g === 'filler' || g === 'pattern') { // default: the art color that stands out most from the base
       let bi = -1, bd = -1; const base = $('baseColor').value;
       owners.forEach(([r, i]) => { const dd = rgbDist(effectiveFill(r), base); if (dd > bd) { bd = dd; bi = i; } });
       cs.value = bi >= 0 ? String(bi) : '-1';
@@ -1447,6 +1476,9 @@ async function build() {
       const g = S.gen, sep = $('kRimFil').value !== '-1', clr = +$('mClr').value;
       const fill = fillOn() ? { shape: $('fShape').value, count: +$('fCount').value, minMM: +$('fMin').value, maxMM: +$('fMax').value, gapMM: +$('fGap').value, edgeMM: Math.max(1, +$('kMargin').value * 0.6), seed: +$('fSeed').value, layerId: FILL_ID } : null;
       if (fill) layers.push({ id: FILL_ID, height: 1 });
+      const pattern = patOn() ? { kind: $('pKind').value, spacingMM: +$('pSpace').value, lineMM: +$('pLine').value, angleDeg: +$('pAngle').value, seed: +$('pSeed').value,
+        gapMM: 2, edgeMM: Math.max(1.5, +$('kMargin').value * 0.4), layerId: PAT_ID } : null;
+      if (pattern) layers.push({ id: PAT_ID, height: 1 });
       const res = C.buildKeychain(bprep, {
         shape: kcShape(), sizeMM: g === 'bookmark' ? Math.max(+$('bLen').value, +$('bWid').value) : g === 'sign' ? Math.max(+$('sW').value, +$('sH').value) : +$('kSize').value,
         rectWMM: g === 'sign' ? +$('sW').value : +$('bWid').value, rectHMM: g === 'sign' ? +$('sH').value : +$('bLen').value, cornerMM: g === 'sign' ? +$('sCorner').value : +$('bCorner').value,
@@ -1460,7 +1492,7 @@ async function build() {
         pockets: g === 'magnet' ? { count: +$('mCount').value, diaMM: +$('mDia').value + 2 * clr, depthMM: +$('mThick').value + clr, hidden: $('mStyle').value === 'hidden', floorMM: 0.6 } : null,
         rimWidthMM: g === 'coaster' ? +$('qRimW').value : 0, rimHeightMM: +$('qRimH').value, rimLayer: QRIM_ID,
         recess: g === 'coaster' && $('qPad').checked ? { depthMM: +$('qPadD').value, insetMM: +$('qPadIn').value } : null,
-        minLineMM: +$('kMinLine').value, darkToLight: darkToLight(),
+        minLineMM: +$('kMinLine').value, darkToLight: darkToLight(), pattern,
         fill, layerOf, layers, marginLayer: sep ? KRIM_ID : -1,
         throughIds: throughOK() ? S.regions.map((r, i) => r.merge === -1 && r.through && r.pixels > 0 ? i : -1).filter(i => i >= 0) : [] }, triangulate);
       if (token !== S.buildToken) return;
@@ -1504,7 +1536,7 @@ async function build() {
   }
 }
 
-const RIM_ID = 32000, CRIM_ID = 32001, GAP_ID = 32002, KRIM_ID = 32003, TEXT_ID = 32004, QRIM_ID = 32006, FILL_ID = 32007, STAMP_ID = 32008;
+const RIM_ID = 32000, CRIM_ID = 32001, GAP_ID = 32002, KRIM_ID = 32003, TEXT_ID = 32004, QRIM_ID = 32006, FILL_ID = 32007, STAMP_ID = 32008, PAT_ID = 32009;
 function partList() {
   if (!S.tray) return [];
   const sp = s => s ? ' - ' + spoolLabel(s) : '';
@@ -1518,6 +1550,7 @@ function partList() {
     if (p.id === KRIM_ID) return { ...g, name: (S.gen === 'coaster' ? 'Face' : 'Surround') + sp(rimSpool(S.gen)), color: rimFill(S.gen) };
     if (p.id === QRIM_ID) return { ...g, name: 'Rim' + sp(rimSpool('coasterRim')), color: rimFill('coasterRim') };
     if (p.id === FILL_ID) return { ...g, name: 'Filler shapes' + sp(rimSpool('filler')), color: rimFill('filler') };
+    if (p.id === PAT_ID) return { ...g, name: 'Pattern' + sp(rimSpool('pattern')), color: rimFill('pattern') };
     if (p.id === GAP_ID) return { ...g, name: 'Gap fill' + sp(rimSpool('tray')), color: rimFill('tray') };
     const r = S.regions[p.id];
     // right after the colors are re-detected the old model can name regions that no longer exist
@@ -1937,6 +1970,19 @@ $('ckLines').addEventListener('change', e => {
   S.regions[+cb.dataset.i].stamp = cb.checked; scheduleBuild();
 });
 function fillOn() { return FLAT.has(S.gen) && $('fOn').checked; }
+function patOn() { return FLAT.has(S.gen) && !!$('pKind').value; }
+function syncPattern() {
+  const k = $('pKind').value; $('pFields').hidden = !k;
+  $('pLineField').hidden = k === 'checker'; $('pAngleField').hidden = k === 'wood'; $('pShuffleRow').hidden = k !== 'wood';
+}
+$('pKind').addEventListener('change', () => {
+  const k = $('pKind').value, sp = { wood: 10, stripes: 8, grid: 10, checker: 10, dots: 8, honeycomb: 10, bricks: 12, waves: 8, chevron: 10 }[k];
+  if (sp) { $('pSpace').value = sp; $('pSpaceNum').value = sp; }
+  syncPattern(); renderTally(); scheduleBuild();
+});
+['pSpace', 'pLine', 'pAngle'].forEach(id => $(id).addEventListener('input', scheduleBuild));
+$('pFil').addEventListener('change', () => { renderTally(); scheduleBuild(); });
+$('pShuffle').addEventListener('click', () => { $('pSeed').value = String(1 + Math.floor(Math.random() * 1e9)); scheduleBuild(); });
 ['fCount', 'fMin', 'fMax', 'fGap', 'kMinLine'].forEach(id => $(id).addEventListener('input', scheduleBuild));
 ['fShape', 'fFil'].forEach(id => $(id).addEventListener('change', () => { renderTally(); scheduleBuild(); }));
 $('fOn').addEventListener('change', () => { $('fFields').hidden = !$('fOn').checked; renderTally(); scheduleBuild(); });
@@ -2187,6 +2233,7 @@ function pick3D(e) {
   const m = S.tray.map, part = hit.object.userData.id;
   if (part === QRIM_ID) { pickRim('coasterRim'); return; }
   if (part === FILL_ID) { pickRim('filler'); return; }
+  if (part === PAT_ID) { pickRim('pattern'); return; }
   if (part === RIM_ID || part === CRIM_ID || part === GAP_ID || part === KRIM_ID) { pickRim(); return; }
   if (part === TEXT_ID) { pickText(); return; }
   if (part === STAMP_ID || (S.gen === 'cookie' && part === 'base')) { pickBase(); return; }
