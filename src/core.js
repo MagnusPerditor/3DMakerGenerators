@@ -1162,6 +1162,25 @@
       const shells = (shp.length ? [extrudeShapes(shp, Tb, T, triangulate)] : []).concat(below);
       out.push({ id: L.id, mesh: shells.length > 1 ? concatMeshes(shells) : shells[0], shells: shells.length > 1 ? shells : undefined, shapes: shp, top: shp.length ? T : Tb });
     }
+    // a dovetail plate (soap holder front plate): the board is the plate's front face; the long sides lean out to
+    // the wider back so it slides in the holder's rails. The lean is added as a wedge along each side, overlapping
+    // the body a little so the pieces fuse; below the colours it goes with the body, at colour depth with the face.
+    if (opts.dovetail && opts.dovetail.backMM > bw) {
+      const X0 = cx * res, Y0 = cy * res - bh / 2, Y1 = cy * res + bh / 2, hf = bw / 2, hb = opts.dovetail.backMM / 2, ov = 0.5;
+      const yz = (prof, ya, yb) => { const m = extrudeShapes([{ outer: prof, holes: [] }], ya, yb, triangulate), p = m.positions;
+        for (let i = 0; i < p.length; i += 3) { const t = p[i + 1]; p[i + 1] = p[i + 2]; p[i + 2] = t; }
+        const ix = m.indices; for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; } return m; };
+      // the side's x at height z: hb at the back (z=0), hf at the face (z=T)
+      const xAt = z => hb - (hb - hf) * z / T;
+      const wedge = (z0, z1, sgn) => { const a = sgn * (hf - ov), b0 = sgn * xAt(z0), b1 = sgn * xAt(z1);
+        const pts = [[X0 + a, z0], [X0 + b0, z0], [X0 + b1, z1], [X0 + a, z1]]; return yz(sgn > 0 ? pts : pts.slice().reverse(), Y0, Y1); };
+      const own = id => { let o = out.find(q => q.id === id); if (!o) { o = { id, mesh: null, shells: [], shapes: [], top: id === 'base' ? Tb : T }; out.push(o); } if (!o.shells) o.shells = [o.mesh]; return o; };
+      const lower = Tb > 0 ? [wedge(0, Tb, 1), wedge(0, Tb, -1)] : [];
+      const upper = [wedge(Tb, T, 1), wedge(Tb, T, -1)];
+      const faceId = opts.marginLayer != null && opts.marginLayer >= 0 && out.some(q => q.id === opts.marginLayer) ? opts.marginLayer : 'base';
+      if (lower.length) { const b = own('base'); b.shells = b.shells.filter(Boolean).concat(lower); b.mesh = concatMeshes(b.shells); }
+      const f = own(faceId); f.shells = f.shells.filter(Boolean).concat(upper); f.mesh = concatMeshes(f.shells);
+    }
     // the key on the back: a dovetail (narrow at the plate, wide at the holder wall) on a thin neck, so the art
     // itself sits just clear of the rail lips and can overhang the holder on every side. Built below z=0, then
     // everything is lifted so the key's back is on the bed (the face-down flip puts the art on the bed instead).
