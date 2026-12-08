@@ -1020,6 +1020,31 @@
       const rz = Math.min(opts.recess.depthMM, Math.max(0.2, roof));
       cuts.push({ cov: blurField(erodeMask(fp, W, H, opts.recess.insetMM / res), W, H, Math.max(0.8, sPx)), z0: 0, z1: rz });
     }
+    // keyhole hangers on the back (signs): a round hole with a slot running up from it through a thin lip, over a
+    // wider channel that takes the screw head. The channel's top end is angled so it prints face down without
+    // supports. Positions are measured from the board's centre, in mm.
+    if (opts.keyholes && opts.keyholes.count > 0) {
+      const kh = Object.assign({ headMM: 9, slotMM: 4.5, travelMM: 10, lipMM: 1.2, channelMM: 2.75, fromTopMM: 30, spacingMM: 140 }, opts.keyholes);
+      const top = bh / 2, hy = top - Math.max(kh.headMM / 2 + 2, Math.min(kh.fromTopMM, top - 4));
+      const xs = kh.count >= 2 ? [-kh.spacingMM / 2, kh.spacingMM / 2] : [0];
+      const z1 = kh.lipMM + kh.channelMM;
+      if (z1 > roof) warnings.push(`The keyholes need the body to be at least ${(z1 + 0.4 + dep).toFixed(1)} mm thick. Raise the thickness or the keyholes are made shallower.`);
+      const zc = Math.min(z1, roof);
+      // signed distance to a vertical capsule from (x, ya) to (x, yb) with radius r
+      const capsule = (X, Y, x, ya, yb, r) => { const t = Math.max(ya, Math.min(yb, Y)); return Math.hypot(X - x, Y - t) - r; };
+      const covOf = sd => { const cov = new Float32Array(N); for (let y = 0; y < H; y++) { const Y = Yof(y); for (let x = 0; x < W; x++) { const v = Math.max(0, Math.min(1, 0.5 - sd(Xof(x), Y) / res)); if (v) cov[y * W + x] = v; } } return cov; };
+      // the lip: head hole plus the slot the screw slides up into
+      cuts.push({ z0: 0, z1: Math.min(kh.lipMM, zc), cov: covOf((X, Y) => Math.min(...xs.map(x => Math.min(Math.hypot(X - x, Y - hy) - kh.headMM / 2, capsule(X, Y, x, hy, hy + kh.travelMM, kh.slotMM / 2))))) });
+      // the channel, in steps: shortest at the lip, full length at the bottom of the channel (a ~40 degree slope)
+      if (zc > kh.lipMM + 0.05) {
+        const steps = 5, slope = kh.headMM / 2 - kh.slotMM / 2;
+        for (let k = 0; k < steps; k++) {
+          const za = kh.lipMM + (zc - kh.lipMM) * k / steps, zb = kh.lipMM + (zc - kh.lipMM) * (k + 1) / steps;
+          const end = hy + kh.travelMM - slope * (1 - (k + 0.5) / steps);
+          cuts.push({ z0: za, z1: zb, cov: covOf((X, Y) => Math.min(...xs.map(x => capsule(X, Y, x, hy, end, kh.headMM / 2)))) });
+        }
+      }
+    }
     // body below the colours, sliced wherever a cut starts or stops, and split into the through-colour zones
     const zoneMeshes = new Map();
     if (Tb > 0) {

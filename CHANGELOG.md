@@ -3,6 +3,7 @@
 ## 2.1.0
 
 ### New
+- **Sign** generator: a wall sign, 240 × 140 × 6 mm with 10 mm rounded corners by default, and any width, height and corner rounding you like. Keyhole hangers on the back (two near the top corners, one in the middle, or none): a 9 mm hole for the screw head and a slot running up from it, over a channel with an angled end so it prints face down without supports. Add a picture, text, or both; text alone works too, and the text box now takes up to 160 characters over several lines.
 - **Soap holder plate** generator: slide-in front art for the hand soap holder. A dovetail key (126 mm long, 68 mm wide at the plate, 71 mm at the back, 3 mm thick, on a 0.4 mm spacer) goes on the back of the art, so the art can be any size and can hang past the holder on every side. Where the art doesn't cover the key's face, the plate is filled in the surround filament. Art centered on the holder or just above the counter, never low enough to touch the counter. Prints face down with the key on top, no supports.
 - The rail holder (76 × 60 × 129 mm, for a bottle about 70 × 51 mm and 126 mm tall up to the cap) and a blank plate are one-click STL downloads. Both are the print-tested versions.
 
