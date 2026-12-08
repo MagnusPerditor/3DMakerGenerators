@@ -587,10 +587,20 @@ input[type=color]:not([data-native]) { cursor: pointer; }
         <input type="range" id="sCorner" min="0" max="40" step="0.5" value="10">
       </div>
       <div class="field">
-        <label for="sKeys">Keyhole hangers</label>
-        <select id="sKeys"><option value="2">Two, near the top corners</option><option value="1">One, in the middle</option><option value="0">None</option></select>
+        <label for="sKeys">Hanger</label>
+        <select id="sKeys"><option value="2">Two keyholes, near the top corners</option><option value="1">One keyhole, in the middle</option><option value="loop">A loop at the top, in the middle</option><option value="0">None</option></select>
       </div>
-      <p class="hint">Keyholes on the back hang the sign flat on screws: a 9 mm hole for the screw head with a slot that runs up, 30 mm below the top edge. With two, they sit 50 mm in from each side. Add a picture, some text, or both; text alone works too. Prints face down with no supports.</p>
+      <div id="sLoopFields" hidden>
+      <div class="field">
+        <label for="sLoopHole">Loop hole diameter</label><span class="num"><input type="number" id="sLoopHoleNum" min="3" max="20" step="0.5" value="8" inputmode="decimal" aria-label="Loop hole diameter"><span>mm</span></span>
+        <input type="range" id="sLoopHole" min="3" max="20" step="0.5" value="8">
+      </div>
+      <div class="field">
+        <label for="sLoopWall">Loop width</label><span class="num"><input type="number" id="sLoopWallNum" min="2" max="10" step="0.5" value="5" inputmode="decimal" aria-label="Loop width"><span>mm</span></span>
+        <input type="range" id="sLoopWall" min="2" max="10" step="0.5" value="5">
+      </div>
+      </div>
+      <p class="hint">Keyholes on the back hang the sign flat on screws: a 9 mm hole for the screw head with a slot that runs up, 30 mm below the top edge. With two, they sit 50 mm in from each side. The loop is a rounded tab above the top edge for a nail, hook or ribbon. Add a picture, some text, or both; text alone works too. Prints face down with no supports.</p>
       </div>
       <div id="kSoapSec" hidden>
       <div class="btns" style="margin-top:8px"><button type="button" class="btn" id="sHolderDl">Download the holder <small>STL, one color</small></button><button type="button" class="btn" id="sBlankDl">Download a blank plate <small>STL, plain front</small></button></div>
@@ -1515,7 +1525,8 @@ async function build() {
         tassel: g === 'bookmark' && $('bTassel').checked ? { diaMM: +$('bHole').value, fromEdgeMM: +$('bHoleY').value } : null,
         thicknessMM: g === 'soap' ? SOAP_PLATE.t : +$('kThick').value, colorDepthMM: +$('kDepth').value,
         marginMM: +$('kMargin').value, fillGapsMM: +$('kGaps').value, artScale: +$('kScale').value / 100, offsetXMM: +$('kOffX').value, offsetYMM: +$('kOffY').value,
-        holePos: g === 'keychain' ? $('kHolePos').value : 'none', holeDiaMM: +$('kHole').value, ringWallMM: +$('kRing').value, smoothMM: +$('smooth').value,
+        holePos: g === 'keychain' ? $('kHolePos').value : g === 'sign' && $('sKeys').value === 'loop' ? 'top' : 'none',
+        holeDiaMM: g === 'sign' ? +$('sLoopHole').value : +$('kHole').value, ringWallMM: g === 'sign' ? +$('sLoopWall').value : +$('kRing').value, smoothMM: +$('smooth').value,
         pockets: g === 'magnet' ? { count: +$('mCount').value, diaMM: +$('mDia').value + 2 * clr, depthMM: +$('mThick').value + clr, hidden: $('mStyle').value === 'hidden', floorMM: 0.6 } : null,
         rimWidthMM: g === 'coaster' ? +$('qRimW').value : 0, rimHeightMM: +$('qRimH').value, rimLayer: QRIM_ID,
         recess: g === 'coaster' && $('qPad').checked ? { depthMM: +$('qPadD').value, insetMM: +$('qPadIn').value } : null,
@@ -1696,9 +1707,11 @@ $('genDust').addEventListener('click', () => setGen('dust'));
 $('genSoap').addEventListener('click', () => setGen('soap'));
 $('genSign').addEventListener('click', () => { setGen('sign'); syncTextOnly(); scheduleBuild(); });
 ['sW', 'sH', 'sCorner'].forEach(id => $(id).addEventListener('input', scheduleBuild));
-$('sKeys').addEventListener('change', scheduleBuild);
+$('sKeys').addEventListener('change', () => { $('sLoopFields').hidden = $('sKeys').value !== 'loop'; scheduleBuild(); });
+['sLoopHole', 'sLoopWall'].forEach(id => $(id).addEventListener('input', scheduleBuild));
 // keyholes: 50 mm in from each side (140 mm apart on the 240 mm sign); one in the middle when the sign is too narrow
 function signKeyholes() {
+  if ($('sKeys').value === 'loop') return null;
   let n = +$('sKeys').value; const w = +$('sW').value, spacing = w - 100;
   if (n === 2 && spacing < 40) n = 1;
   return n ? { count: n, spacingMM: spacing } : null;

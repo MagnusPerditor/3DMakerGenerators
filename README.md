@@ -20,7 +20,7 @@ Turn flat character art into multicolor, 3D-printable models: one part per color
 | Cookie cutter | A cutter that follows the art's outline, plus a matching mirrored stamp |
 | Flat model | Just the art as a flat piece, printed face down |
 | Dust cover | Joystick dust-cover disc (41.5 mm, 9 mm center hole, 1 mm thick by default), printed face down |
-| Sign | Wall sign, 240 × 140 × 6 mm by default with 10 mm rounded corners, any size; keyhole hangers on the back (two, one or none); text alone works |
+| Sign | Wall sign, 240 × 140 × 6 mm by default with 10 mm rounded corners, any size; hang it by keyholes on the back (two or one) or a loop at the top; text alone works |
 | Soap holder plate | Front plate for the hand soap holder: always the print-tested 68 × 126 × 3 mm dovetail plate, with the art inlaid in its face. The holder and a blank plate are one-click STL downloads |
 
 Every flat generator can also lay a **background pattern** over the open face: wood grain, stripes, grid, checkerboard, polka dots, honeycomb, bricks, waves or chevron, in its own filament.
