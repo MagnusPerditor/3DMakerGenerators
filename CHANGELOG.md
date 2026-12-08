@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.1.0
+
+### New
+- **Soap holder plate** generator: slide-in front art for the hand soap holder. A dovetail key (126 mm long, 68 mm wide at the plate, 71 mm at the back, 3 mm thick, on a 0.4 mm spacer) goes on the back of the art, so the art can be any size and can hang past the holder on every side. Where the art doesn't cover the key's face, the plate is filled in the surround filament. Art centered on the holder or just above the counter, never low enough to touch the counter. Prints face down with the key on top, no supports.
+- The rail holder (76 × 60 × 129 mm, for a bottle about 70 × 51 mm and 126 mm tall up to the cap) and a blank plate are one-click STL downloads. Both are the print-tested versions.
+
+### Fixed
+- **Paint a model:** an art color set to the model's own filament slot is left unpainted. Painted with the same filament, Orca still outlined it as a separate region on every layer, leaving a ragged border and squiggly loops around the art, worst on a face-down first layer.
+
 ## 2.0.1
 
 ### New
