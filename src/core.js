@@ -1641,55 +1641,73 @@
   // filament numbers later in paintStrings, so changing slots needs no repaint),
   // projection options for makeProjector, minEdge (mm), preview (bool) }.
   // Returns per-triangle paint strings, counts, and optionally preview triangles {positions, states}.
+  // o.layers: several pieces of art, each with its own projection (picture, text...). Where they overlap the
+  // later one wins. A single piece can also be given directly in o, as before.
   function paintMesh(mesh, o) {
-    const pr = makeProjector(o), { width: W, height: H, labels, mask } = o.art, P = mesh.positions, I = mesh.indices;
-    const stateAt = (x, y) => { // image pixel -> state (-1 outside the picture)
-      const xi = Math.floor(x), yi = Math.floor(y); if (xi < 0 || yi < 0 || xi >= W || yi >= H) return 0;
-      const i = yi * W + xi; return mask && !mask[i] ? 0 : labels[i] >= 0 ? o.stateOf[labels[i]] || 0 : 0;
-    };
-    // summed-area table of colour edges: a box with none inside is a single colour
-    const E = new Uint32Array((W + 1) * (H + 1));
-    for (let y = 0; y < H; y++) { let row = 0;
-      for (let x = 0; x < W; x++) {
-        const s = stateAt(x, y), e = (x + 1 < W && stateAt(x + 1, y) !== s) || (y + 1 < H && stateAt(x, y + 1) !== s) ? 1 : 0;
-        row += e; E[(y + 1) * (W + 1) + x + 1] = E[y * (W + 1) + x + 1] + row;
-      } }
-    const edgesIn = (x0, y0, x1, y1) => {
-      x0 = Math.max(0, Math.floor(x0) - 1); y0 = Math.max(0, Math.floor(y0) - 1); x1 = Math.min(W, Math.ceil(x1) + 1); y1 = Math.min(H, Math.ceil(y1) + 1);
-      if (x1 <= x0 || y1 <= y0) return 0;
-      return E[y1 * (W + 1) + x1] - E[y0 * (W + 1) + x1] - E[y1 * (W + 1) + x0] + E[y0 * (W + 1) + x0];
-    };
-    const size = Math.max(o.mmPerPx * Math.max(W, H), 1), cell = Math.max(0.1, Math.min(o.mmPerPx * 2, size / 600));
-    const visible = depthMap(mesh, pr, cell), tol0 = Math.max(0.4, cell * 3);
+    const P = mesh.positions, I = mesh.indices;
+    const L = (o.layers && o.layers.length ? o.layers : [o]).map(sp => {
+      const spec = Object.assign({ maxAngle: o.maxAngle }, sp), pr = makeProjector(spec), { width: W, height: H, labels, mask } = spec.art;
+      const stateOf = spec.stateOf || [];
+      const stateAt = (x, y) => { // image pixel -> state (0 outside the picture)
+        const xi = Math.floor(x), yi = Math.floor(y); if (xi < 0 || yi < 0 || xi >= W || yi >= H) return 0;
+        const i = yi * W + xi; return mask && !mask[i] ? 0 : labels[i] >= 0 ? stateOf[labels[i]] || 0 : 0;
+      };
+      // summed-area table of colour edges: a box with none inside is a single colour
+      const E = new Uint32Array((W + 1) * (H + 1));
+      for (let y = 0; y < H; y++) { let row = 0;
+        for (let x = 0; x < W; x++) {
+          const s = stateAt(x, y), e = (x + 1 < W && stateAt(x + 1, y) !== s) || (y + 1 < H && stateAt(x, y + 1) !== s) ? 1 : 0;
+          row += e; E[(y + 1) * (W + 1) + x + 1] = E[y * (W + 1) + x + 1] + row;
+        } }
+      const edgesIn = (x0, y0, x1, y1) => {
+        x0 = Math.max(0, Math.floor(x0) - 1); y0 = Math.max(0, Math.floor(y0) - 1); x1 = Math.min(W, Math.ceil(x1) + 1); y1 = Math.min(H, Math.ceil(y1) + 1);
+        if (x1 <= x0 || y1 <= y0) return 0;
+        return E[y1 * (W + 1) + x1] - E[y0 * (W + 1) + x1] - E[y1 * (W + 1) + x0] + E[y0 * (W + 1) + x0];
+      };
+      const size = Math.max(spec.mmPerPx * Math.max(W, H), 1), cell = Math.max(0.1, Math.min(spec.mmPerPx * 2, size / 600));
+      const visible = depthMap(mesh, pr, cell), tol0 = Math.max(0.4, cell * 3);
+      const sample = (p, n) => {
+        // a sloped surface changes depth from one map cell to the next, so allow for its own slope
+        const c = pr.cosAt(p, n); if (c < pr.cosLim) return 0;
+        if (pr.kind === 'flat') { const q0 = pr.px(p); if (q0[0] < 0 || q0[1] < 0 || q0[0] >= W || q0[1] >= H) return 0; }
+        const slope = Math.min(8, Math.sqrt(Math.max(0, 1 - c * c)) / Math.max(c, 0.05));
+        if (!visible(pr.plane(p), pr.depth(p), tol0 + 2.5 * cell * slope)) return 0;
+        const q = pr.px(p); return stateAt(q[0], q[1]);
+      };
+      // art touching the picture's border: there the border itself is a colour edge
+      let borderInk = false;
+      for (let x = 0; x < W && !borderInk; x++) borderInk = !!(stateAt(x, 0) || stateAt(x, H - 1));
+      for (let y = 0; y < H && !borderInk; y++) borderInk = !!(stateAt(0, y) || stateAt(W - 1, y));
+      return { pr, W, H, edgesIn, sample, borderInk };
+    });
     const minEdge = o.minEdge || 0.25, maxDepth = 40;
     const trees = new Array(I.length / 3).fill(null), prevP = [], prevS = [];
     const counts = {}; let painted = 0, leaves = 0;
     const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], len = v => Math.hypot(v[0], v[1], v[2]);
     const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
-    const sampleState = (p, n) => {
-      // a sloped surface changes depth from one map cell to the next, so allow for its own slope
-      const c = pr.cosAt(p, n); if (c < pr.cosLim) return 0;
-      const slope = Math.min(8, Math.sqrt(Math.max(0, 1 - c * c)) / Math.max(c, 0.05));
-      if (!visible(pr.plane(p), pr.depth(p), tol0 + 2.5 * cell * slope)) return 0;
-      const q = pr.px(p); return stateAt(q[0], q[1]);
-    };
+    const sampleState = (p, n) => { for (let k = L.length - 1; k >= 0; k--) { const s = L[k].sample(p, n); if (s) return s; } return 0; };
+    const allFlat = L.every(l => l.pr.kind === 'flat');
     for (let t = 0; t < I.length; t += 3) {
       const A = [P[I[t] * 3], P[I[t] * 3 + 1], P[I[t] * 3 + 2]], B = [P[I[t + 1] * 3], P[I[t + 1] * 3 + 1], P[I[t + 1] * 3 + 2]], Cc = [P[I[t + 2] * 3], P[I[t + 2] * 3 + 1], P[I[t + 2] * 3 + 2]];
       const e1 = sub(B, A), e2 = sub(Cc, A); let n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]]; const nl = len(n) || 1; n = n.map(v => v / nl);
       const tok = []; let any = false;
-      // flat projection: a triangle facing away never takes paint
-      if (pr.kind === 'flat' && !pr.faces(A, n)) continue;
+      // straight-on art only: a triangle facing away from every piece never takes paint
+      if (allFlat && !L.some(l => l.pr.faces(A, n))) continue;
       const rec = (a, b, c, depth) => {
-        const pa = pr.px(a), pb = pr.px(b), pc = pr.px(c);
         const longest = Math.max(len(sub(a, b)), len(sub(b, c)), len(sub(c, a)));
         const pts = [a, b, c, mid(a, b), mid(b, c), mid(c, a), [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (a[2] + b[2] + c[2]) / 3]];
         const st = pts.map(p => sampleState(p, n)), s0 = st[6];
         let uniform = st.every(s => s === s0);
         if (uniform && longest > minEdge) {
-          const xs = [pa[0], pb[0], pc[0]], ys = [pa[1], pb[1], pc[1]];
-          const us = [pr.plane(a)[0], pr.plane(b)[0], pr.plane(c)[0]], seamCut = pr.seam && Math.max(...us) - Math.min(...us) > pr.seam;
-          const offPic = Math.max(...xs) < 0 || Math.min(...xs) > W || Math.max(...ys) < 0 || Math.min(...ys) > H;
-          if (seamCut || (!offPic && edgesIn(Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)) > 0)) uniform = false;
+          for (const l of L) {
+            const pa = l.pr.px(a), pb = l.pr.px(b), pc = l.pr.px(c), xs = [pa[0], pb[0], pc[0]], ys = [pa[1], pb[1], pc[1]];
+            const offPic = Math.max(...xs) < 0 || Math.min(...xs) > l.W || Math.max(...ys) < 0 || Math.min(...ys) > l.H;
+            if (offPic) continue;
+            const us = [l.pr.plane(a)[0], l.pr.plane(b)[0], l.pr.plane(c)[0]], seamCut = l.pr.seam && Math.max(...us) - Math.min(...us) > l.pr.seam;
+            // the picture's own colour edges, and its border (where it starts or stops covering the surface)
+            const inside = Math.min(...xs) >= 0 && Math.max(...xs) < l.W && Math.min(...ys) >= 0 && Math.max(...ys) < l.H;
+            if (seamCut || (!inside && l.borderInk) || l.edgesIn(Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)) > 0) { uniform = false; break; }
+          }
         }
         if (uniform || longest <= minEdge || depth >= maxDepth) {
           const s = uniform ? s0 : mode7(st);
@@ -1710,7 +1728,8 @@
       rec(A, B, Cc, 0);
       if (any) { trees[t / 3] = Int8Array.from(tok); painted++; }
     }
-    return { trees, painted, leaves, counts, preview: o.preview ? { positions: new Float32Array(prevP), states: Uint8Array.from(prevS) } : null, projector: pr };
+    return { trees, painted, leaves, counts, preview: o.preview ? { positions: new Float32Array(prevP), states: Uint8Array.from(prevS) } : null,
+      projector: L[0].pr, projectors: L.map(l => l.pr) };
   }
   function mode7(a) { const m = new Map(); let best = a[6], bn = 0; for (const s of a) { const c = (m.get(s) || 0) + 1; m.set(s, c); if (c > bn) { bn = c; best = s; } } return best; }
 

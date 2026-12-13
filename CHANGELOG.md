@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.2.0
+
+### New
+- **Paint a model: more art.** Add more pictures and text areas under *More art*, each in its own spot: on any side, wrapped round, or exactly where you click the model. Each has its own width, position, rotation and turn, its colors go into the filament slots like the main art's, and later items paint over earlier ones where they overlap (reorder them with the arrow).
+- **Paint a model: text where you click.** The main text's position has a new choice, *Where I click (on the model)*, with its own width and rotation, so the text can sit anywhere on the model instead of next to the picture.
+
 ## 2.1.0
 
 ### New
