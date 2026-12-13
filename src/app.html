@@ -91,6 +91,21 @@ h1 .ver { font-size: 12px; font-weight: 500; color: var(--muted); letter-spacing
 .pm-place { display: flex; gap: 8px; flex-wrap: wrap; margin: -2px 0 12px; }
 .pm-place button { border: 1px solid var(--line); background: var(--paper); color: var(--ink); border-radius: 6px; padding: 5px 10px; font: inherit; font-size: 13px; cursor: pointer; }
 .pm-place button:hover { border-color: var(--brass); }
+.pm-place button.on, .pm-item button.on { border-color: var(--brass); background: color-mix(in srgb, var(--brass) 16%, var(--paper)); }
+.pm-item { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 0 0 10px; background: var(--panel); }
+.pm-item .hd { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.pm-item .hd b { flex: 1; }
+.pm-item .hd button, .pm-item .act button { border: 1px solid var(--line); background: var(--paper); color: var(--ink); border-radius: 6px; padding: 4px 9px; font: inherit; font-size: 12.5px; cursor: pointer; }
+.pm-item .act { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0 8px; }
+.pm-item textarea { width: 100%; min-height: 52px; resize: vertical; background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font: inherit; }
+.pm-item select { background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; font-size: 13px; max-width: 100%; }
+.pm-item .row { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: 13px; }
+.pm-item .row > span:first-child { flex: 0 0 96px; color: var(--muted); }
+.pm-item .row input[type=range] { flex: 1; min-width: 0; accent-color: var(--brass); }
+.pm-item .row input[type=number] { width: 64px; background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; }
+.pm-item .cols { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 6px; }
+.pm-item .cols label { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px 2px 3px; cursor: pointer; }
+.pm-item .cols input[type=color] { width: 20px; height: 20px; border: 0; padding: 0; border-radius: 50%; background: none; cursor: pointer; }
 #pmLay.on, #pmPlace.on { background: var(--brass); border-color: var(--brass); color: #fff; }
 body.placing #view3d canvas, body.placing canvas { cursor: crosshair; }
 .pm-size { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: -4px 0 6px; font-size: 13.5px; }
@@ -384,7 +399,14 @@ input[type=color]:not([data-native]) { cursor: pointer; }
       </div>
       <div class="field">
         <label for="tPos">Position</label>
-        <select id="tPos"><option value="below">Below the art</option><option value="above">Above the art</option><option value="right">Right of the art</option><option value="left">Left of the art</option><option value="over">On the art</option><option value="arc-bottom">Curved along the bottom</option><option value="arc-top">Curved along the top</option></select>
+        <select id="tPos"><option value="below">Below the art</option><option value="above">Above the art</option><option value="right">Right of the art</option><option value="left">Left of the art</option><option value="over">On the art</option><option value="arc-bottom">Curved along the bottom</option><option value="arc-top">Curved along the top</option><option value="click" id="tPosClick">Where I click (on the model)</option></select>
+      </div>
+      <div id="tClickBox" hidden>
+        <div class="pm-place"><button type="button" id="tPlace" title="Then click the spot on the model in the 3D view">Click the model to place the text</button></div>
+        <div class="field"><label for="tW">Text width</label><span class="num"><input type="number" id="tWNum" min="3" max="400" step="0.5" value="40" inputmode="decimal" aria-label="Text width"><span>mm</span></span>
+          <input type="range" id="tW" min="3" max="400" step="0.5" value="40"></div>
+        <div class="field"><label for="tRotP">Rotate text</label><span class="num"><input type="number" id="tRotPNum" min="-180" max="180" step="1" value="0" inputmode="decimal" aria-label="Rotate text"><span>°</span></span>
+          <input type="range" id="tRotP" min="-180" max="180" step="1" value="0"></div>
       </div>
       <div class="field" id="tSizeField">
         <label for="tSize">Letter size</label><span class="num"><input type="number" id="tSizeNum" min="6" max="40" step="1" value="16" inputmode="decimal" aria-label="Letter size"><span>%</span></span>
@@ -858,6 +880,13 @@ input[type=color]:not([data-native]) { cursor: pointer; }
         <input type="range" id="pmDetail" min="0.1" max="1" step="0.05" value="0.2">
       </div>
       <p class="hint">Surfaces turned further than the angle above from the art's direction stay unpainted, and so does anything hidden behind another part. Finer detail makes bigger files and takes longer to paint.</p>
+      <div id="pmMore">
+        <div class="sub-h">More art</div>
+        <p class="hint">Add more pictures or text, each in its own spot: another side, wrapped round, or exactly where you click the model. Later items paint over earlier ones where they overlap.</p>
+        <div id="pmItems"></div>
+        <div class="pm-place"><button type="button" id="pmAddPic">Add a picture</button><button type="button" id="pmAddText">Add text</button></div>
+        <input type="file" id="pmItemFile" accept="image/*,.svg" hidden>
+      </div>
       </div>
       <div class="field" id="smoothField">
         <label for="smooth">Smooth edges</label><span class="num"><input type="number" id="smoothNum" min="0" max="1" step="0.05" value="0.35" inputmode="decimal" aria-label="Smooth edges"><span>mm</span></span>
@@ -1278,6 +1307,7 @@ function usedFilaments() {
   if (fillOn()) set.add(rimFill('filler').toLowerCase());
   if (patOn()) set.add(rimFill('pattern').toLowerCase());
   if (hasText()) set.add(textFill().toLowerCase());
+  if (S.gen === 'paint') for (const it of S.pmItems) { if (it.kind === 'pic') it.colors.forEach(c => set.add(c.hex)); else set.add(it.color); }
   return [...set];
 }
 function renderTally() {
@@ -1726,7 +1756,7 @@ $('genPaint').addEventListener('click', () => { setGen('paint'); if (!S.model) s
 // ---------- paint a model ----------
 // Text alone (no image): a blank stand-in picture for the text to sit on. A real image replaces it.
 function syncTextOnly() {
-  const want = (S.gen === 'paint' || S.gen === 'sign') && !S.img && !!$('tText').value.trim();
+  const want = (S.gen === 'paint' || S.gen === 'sign') && !S.img && (!!$('tText').value.trim() || (S.gen === 'paint' && S.pmItems.length > 0));
   if (want && !(S.prep && S.prep.textOnly)) {
     const n = 1000 * 1000;
     S.prep = { width: 1000, height: 1000, mask: new Uint8Array(n), labels: new Int16Array(n).fill(-1), data: new Uint8ClampedArray(n * 4), textOnly: true };
@@ -1820,15 +1850,28 @@ function paintModel(art, cmp) {
     const r = +$('pmRot').value * Math.PI / 180, cr = Math.cos(r), sr = Math.sin(r);
     offX -= ex * cr - ey * sr; offY -= ex * sr + ey * cr;
   }
-  const o = { art, stateOf, mmPerPx, offX, offY, rotation: +$('pmRot').value, maxAngle: +$('pmAngle').value, minEdge: +$('pmDetail').value, preview: true };
+  const o = { art, stateOf, mmPerPx, offX, offY, rotation: +$('pmRot').value };
   if (pmMode() === 'wrap') Object.assign(o, { kind: 'wrap', axis: mesh.wrapAxis, radius: mesh.wrapR, zc: sz[2] / 2, startDeg: +$('pmTurn').value });
   else Object.assign(o, { kind: 'flat', dir: pmDirVec(),
     up: $('pmDir').value === 'click' && S.pmClick ? S.pmClick.up : $('pmDir').value === 'view' ? S.pmViewUp : null,
     // a clicked spot is the centre; otherwise a round body is centred on its own axis, not the handle
     center: $('pmDir').value === 'click' && S.pmClick ? S.pmClick.center : mesh.round ? [mesh.wrapAxis[0], mesh.wrapAxis[1], sz[2] / 2] : [0, 0, sz[2] / 2] });
-  const r = C.paintMesh(mesh, o);
+  // the main picture (and the text beside it) first, then the text on its own spot, then the extra items in order
+  const layers = [], hasMain = !(S.prep && S.prep.textOnly) || !!cmp;
+  if (hasMain) layers.push(o);
+  if (textOwnSpot() && $('tText').value.trim()) {
+    const ta = mainTextArt();
+    if (ta) { if (!S.pmTextPlace) S.pmTextPlace = Object.assign(newPlace(), { w: +$('tW').value, rot: +$('tRotP').value });
+      layers.push(Object.assign(placeSpec(S.pmTextPlace, ta), { stateOf: [keyFor(textFill())] })); }
+  }
+  for (const it of S.pmItems) {
+    if (!it.art) continue;
+    layers.push(Object.assign(placeSpec(it.place, it.art), { stateOf: it.kind === 'pic' ? it.colors.map(c => keyFor(c.hex)) : [keyFor(it.color)] }));
+  }
+  const r = layers.length ? C.paintMesh(mesh, { layers, maxAngle: +$('pmAngle').value, minEdge: +$('pmDetail').value, preview: true })
+    : { trees: new Array(mesh.indices.length / 3).fill(null), painted: 0, preview: null, projector: null };
   return { parts: [{ id: 'base', mesh }], size: [sz[0], sz[1]], height: sz[2], mmPerPx, trees: r.trees, painted: r.painted, keyColors, preview: r.preview,
-    map: { toArt3: pt => r.projector.px([pt.x, pt.y, pt.z]) } };
+    map: hasMain && r.projector ? { toArt3: pt => r.projector.px([pt.x, pt.y, pt.z]) } : {} };
 }
 function showModelOnly() {
   if (!S.model) return;
@@ -1902,11 +1945,15 @@ $('pmView').addEventListener('click', () => {
 ['pmW', 'pmX', 'pmY', 'pmRot', 'pmTurn', 'pmAngle', 'pmDetail'].forEach(id => $(id).addEventListener('input', scheduleBuild));
 // Click the model to place the art: the art is centred on the clicked spot. Straight on, it is painted along
 // the surface's own facing there; wrapped, the click sets how far round and how high the art sits.
-function setPlacing(on) {
-  S.placing = !!on && !!S.model;
+function setPlacing(on, target = 'main') {
+  S.placing = !!on && !!S.model; S.placeTarget = S.placing ? target : null;
   if (S.placing && S.laying) setLaying(false);
-  $('pmPlace').classList.toggle('on', S.placing);
-  $('pmPlace').textContent = S.placing ? 'Now click the model… (Esc to cancel)' : 'Click the model to place the art';
+  const mainOn = S.placing && target === 'main', textOn = S.placing && target === 'text';
+  $('pmPlace').classList.toggle('on', mainOn);
+  $('pmPlace').textContent = mainOn ? 'Now click the model… (Esc to cancel)' : 'Click the model to place the art';
+  $('tPlace').classList.toggle('on', textOn);
+  $('tPlace').textContent = textOn ? 'Now click the model… (Esc to cancel)' : 'Click the model to place the text';
+  if (!S.placing) renderPmItems();
   document.body.classList.toggle('placing', S.placing);
   if (S.placing) { setView('3d'); status('Click the spot on the model where the middle of the art should go.'); }
   else if (/^Click the spot/.test($('status').textContent)) status('');
@@ -1914,6 +1961,7 @@ function setPlacing(on) {
 // the screen's up direction in the 3D view, in model coordinates
 function viewUp() { const v = new THREE.Vector3().setFromMatrixColumn(gl.camera.matrixWorld, 1); return [v.x, v.y, v.z]; }
 function placeArtAt(hit) {
+  if (S.placeTarget && S.placeTarget !== 'main') { placeItemAt(hit); return; }
   const p = hit.point, n = hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : new THREE.Vector3(0, -1, 0);
   const m = S.model;
   if (pmMode() === 'wrap') {
@@ -1925,6 +1973,183 @@ function placeArtAt(hit) {
     if (first) pmDefaults();
   }
   setPlacing(false); scheduleBuild();
+}
+// ---------- more art: extra pictures and text areas, each placed on its own ----------
+S.pmItems = []; S.pmTextPlace = null; let PM_ID = 1;
+const PM_SIDES = [['front', 'Front'], ['back', 'Back'], ['left', 'Left'], ['right', 'Right'], ['top', 'Top'], ['wrap', 'Wrapped around'], ['click', 'Where I click']];
+// a new item starts on the far side from the main art (or half way round when it is wrapped)
+function newPlace() {
+  const main = pmMode() === 'wrap' ? 'wrap' : $('pmDir').value;
+  const opp = { front: 'back', back: 'front', left: 'right', right: 'left', top: 'front' }[main] || 'back';
+  return main === 'wrap' ? { side: 'wrap', click: null, w: 30, x: 0, y: 0, rot: 0, turn: 180 } : { side: opp, click: null, w: 30, x: 0, y: 0, rot: 0, turn: 0 };
+}
+// the projection for one placed piece of art
+function placeSpec(place, art) {
+  const mesh = S.model, sz = mesh.size, o = { art, mmPerPx: place.w / art.width, offX: place.x, offY: place.y, rotation: place.rot };
+  if (place.side === 'wrap') return Object.assign(o, { kind: 'wrap', axis: mesh.wrapAxis, radius: mesh.wrapR, zc: sz[2] / 2, startDeg: place.turn });
+  const ck = place.side === 'click' && place.click;
+  return Object.assign(o, { kind: 'flat', dir: ck ? place.click.dir : PM_DIRS[place.side] || PM_DIRS.front, up: ck ? place.click.up : null,
+    center: ck ? place.click.center : mesh.round ? [mesh.wrapAxis[0], mesh.wrapAxis[1], sz[2] / 2] : [0, 0, sz[2] / 2] });
+}
+// a sensible width for a placed piece: as big as fits the side it faces, with room around it
+function placeFitW(place, aspect) {
+  if (!S.model) return 30;
+  const sz = S.model.size; let fw, fh;
+  if (place.side === 'wrap') { fw = Math.PI * S.model.wrapR * 0.7; fh = sz[2]; }
+  else {
+    const ck = place.side === 'click' && place.click;
+    const pr = C.makeProjector({ art: { width: 1, height: 1 }, mmPerPx: 1, kind: 'flat', dir: ck ? place.click.dir : PM_DIRS[place.side] || PM_DIRS.front, center: [0, 0, 0], up: ck ? place.click.up : null });
+    const P = S.model.positions, step = Math.max(1, Math.floor(P.length / 3 / 20000)) * 3; let a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9;
+    for (let i = 0; i < P.length; i += step) { const q = pr.plane([P[i], P[i + 1], P[i + 2]]); if (q[0] < a0) a0 = q[0]; if (q[0] > a1) a1 = q[0]; if (q[1] < b0) b0 = q[1]; if (q[1] > b1) b1 = q[1]; }
+    fw = a1 - a0; fh = b1 - b0; if (ck) { fw *= 0.6; fh *= 0.6; }
+  }
+  return Math.max(3, Math.round(Math.min(fw * 0.8, fh * 0.8 * aspect) * 2) / 2);
+}
+// text drawn on its own into a picture (one label), trimmed to the letters
+function textArt(txt, fontVal, spacingPct) {
+  const lines = String(txt || '').split('\n').map(t => t.trim()).filter(Boolean); if (!lines.length) return null;
+  const [fam, wt] = (fontVal || 'Fredoka|700').split('|'), cap = 120;
+  const mc = document.createElement('canvas').getContext('2d');
+  mc.font = `${wt} 100px "${fam}", "Fredoka", sans-serif`;
+  const F = 100 * cap / Math.max(1, mc.measureText('H').actualBoundingBoxAscent);
+  mc.font = `${wt} ${F}px "${fam}", "Fredoka", sans-serif`;
+  const mt = mc.measureText('HÉgjpy'), A = mt.actualBoundingBoxAscent, D = mt.actualBoundingBoxDescent, sp = (spacingPct || 0) / 100 * cap, lg = cap * 0.3;
+  const lineW = t => [...t].reduce((w, ch, i) => w + mc.measureText(ch).width + (i ? sp : 0), 0);
+  const pad = Math.ceil(cap * 0.2) + 2, Wt = Math.max(...lines.map(lineW)), W = Math.ceil(Wt) + 2 * pad, H = Math.ceil(lines.length * (A + D) + (lines.length - 1) * lg) + 2 * pad;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const c = cv.getContext('2d'); c.font = mc.font; c.textBaseline = 'alphabetic'; c.fillStyle = '#fff';
+  lines.forEach((t, li) => { let x = (W - lineW(t)) / 2; const y = pad + A + li * (A + D + lg); for (const ch of t) { c.fillText(ch, x, y); x += c.measureText(ch).width + sp; } });
+  const px = c.getImageData(0, 0, W, H).data;
+  let x0 = W, y0 = H, x1 = -1, y1 = -1;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (px[(y * W + x) * 4 + 3] > 110) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < 0) return null;
+  x0 = Math.max(0, x0 - 2); y0 = Math.max(0, y0 - 2); x1 = Math.min(W - 1, x1 + 2); y1 = Math.min(H - 1, y1 + 2);
+  const w = x1 - x0 + 1, h = y1 - y0 + 1, mask = new Uint8Array(w * h), labels = new Int16Array(w * h).fill(-1);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (px[((y + y0) * W + x + x0) * 4 + 3] > 110) { mask[y * w + x] = 1; labels[y * w + x] = 0; }
+  return { width: w, height: h, mask, labels };
+}
+// a picture item: background removed and its colours found, like the main picture but with no further editing
+function pictureArt(img) {
+  const { mask } = C.removeBackground(img, +$('tol').value);
+  const p = C.cropAndScale(img, mask, 700, false);
+  let { labels, k } = C.kmeans(p, p.mask, Math.min(6, Math.max(2, +$('kc').value)));
+  labels = C.modeFilter(labels, p.width, p.height, k, 2);
+  labels = C.mergeSmall(labels, p.width, p.height, k, Math.max(8, Math.round(p.width * p.height * 0.0002)));
+  const stats = C.regionStats(p, labels, k).filter(t => t.pixels > 0).sort((a, b) => a.lightness - b.lightness);
+  const remap = new Map(stats.map((t, i) => [t.index, i]));
+  for (let i = 0; i < labels.length; i++) labels[i] = labels[i] >= 0 && remap.has(labels[i]) ? remap.get(labels[i]) : -1;
+  return { art: { width: p.width, height: p.height, mask: p.mask, labels }, colors: stats.map(t => ({ hex: t.color.toLowerCase(), name: colorName(t.color), spool: null })) };
+}
+function readImageFile(file) {
+  return new Promise((ok, bad) => {
+    const im = new Image(), url = URL.createObjectURL(file);
+    im.onload = () => { const long = Math.max(im.naturalWidth, im.naturalHeight) || 1000, sc = Math.min(1600 / long, long < 400 ? 1000 / long : 1);
+      const cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round((im.naturalWidth || 1000) * sc)); cv.height = Math.max(1, Math.round((im.naturalHeight || 1000) * sc));
+      const cx = cv.getContext('2d'); cx.imageSmoothingQuality = 'high'; cx.drawImage(im, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url); ok(cx.getImageData(0, 0, cv.width, cv.height)); };
+    im.onerror = () => { URL.revokeObjectURL(url); bad(new Error('the image could not be read')); };
+    im.src = url;
+  });
+}
+$('pmAddPic').addEventListener('click', () => { if (!S.model) { status('Choose the model to paint first.'); return; } $('pmItemFile').click(); });
+$('pmItemFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  status('Reading ' + f.name + '…');
+  try {
+    const img = await readImageFile(f); await later(() => {});
+    const { art, colors } = pictureArt(img);
+    const place = newPlace(); place.w = placeFitW(place, art.width / art.height);
+    S.pmItems.push({ id: PM_ID++, kind: 'pic', name: f.name.replace(/\.[^.]+$/, '').slice(0, 40), art, colors, place });
+    pmItemsChanged(); status('');
+  } catch (err) { console.error(err); status('Could not add that picture: ' + err.message); }
+});
+$('pmAddText').addEventListener('click', () => {
+  if (!S.model) { status('Choose the model to paint first.'); return; }
+  const it = { id: PM_ID++, kind: 'text', text: 'Your text', font: $('tFont').value, color: '#ffffff', spool: null, place: newPlace() };
+  it.art = textArt(it.text, it.font); it.place.w = Math.round(placeFitW(it.place, it.art.width / it.art.height) * 0.7 * 2) / 2;
+  S.pmItems.push(it); pmItemsChanged();
+});
+function pmItemsChanged() { syncTextOnly(); renderPmItems(); renderTally(); scheduleBuild(); }
+function pmRow(label, key, min, max, step, val, unit) {
+  return `<div class="row"><span>${label}</span><input type="range" data-k="${key}" min="${min}" max="${max}" step="${step}" value="${val}"><input type="number" data-k="${key}" min="${min}" max="${max}" step="${step}" value="${val}"><span>${unit}</span></div>`;
+}
+function renderPmItems() {
+  const box = $('pmItems'); if (!box) return;
+  box.innerHTML = S.pmItems.map((it, n) => {
+    const pl = it.place, placing = S.placing && S.placeTarget === it.id;
+    const side = `<select data-a="side">${PM_SIDES.map(([v, t]) => `<option value="${v}"${pl.side === v ? ' selected' : ''}>${t}</option>`).join('')}</select>`;
+    const body = it.kind === 'pic'
+      ? `<div class="cols">${it.colors.map((c, k) => `<label title="Click to choose a filament"><input type="color" data-c="${k}" value="${c.hex}">${escapeHtml(c.spool ? spoolLabel(c.spool) : c.name)}</label>`).join('')}</div>`
+      : `<textarea data-a="text" maxlength="160" spellcheck="true">${escapeHtml(it.text)}</textarea>
+         <div class="row"><span>Font</span><select data-a="font">${$('tFont').innerHTML}</select></div>
+         <div class="cols"><label title="Click to choose a filament"><input type="color" data-a="color" value="${it.color}">${escapeHtml(it.spool ? spoolLabel(it.spool) : 'Text color')}</label></div>`;
+    return `<div class="pm-item" data-id="${it.id}">
+      <div class="hd"><b>${it.kind === 'pic' ? 'Picture' : 'Text'} ${n + 2}${it.kind === 'pic' ? ': ' + escapeHtml(it.name) : ''}</b><button type="button" data-a="up" title="Paint earlier (under the others)"${n ? '' : ' disabled'}>↑</button><button type="button" data-a="del">Remove</button></div>
+      ${body}
+      <div class="row"><span>Where</span>${side}</div>
+      <div class="act"><button type="button" data-a="place" class="${placing ? 'on' : ''}">${placing ? 'Now click the model… (Esc to cancel)' : 'Click the model to place it'}</button></div>
+      ${pmRow('Width', 'w', 3, 400, 0.5, pl.w, 'mm')}
+      ${pmRow('Move sideways', 'x', -200, 200, 0.5, pl.x, 'mm')}
+      ${pmRow('Move up', 'y', -200, 200, 0.5, pl.y, 'mm')}
+      ${pmRow('Rotate', 'rot', -180, 180, 1, pl.rot, '°')}
+      ${pl.side === 'wrap' ? pmRow('Turn around', 'turn', -180, 180, 1, pl.turn, '°') : ''}
+    </div>`;
+  }).join('');
+  box.querySelectorAll('.pm-item').forEach(card => {
+    const it = S.pmItems.find(o => o.id === +card.dataset.id); if (!it) return;
+    const fontSel = card.querySelector('select[data-a=font]'); if (fontSel) fontSel.value = it.font;
+    card.querySelectorAll('input[data-k]').forEach(inp => inp.addEventListener('input', () => {
+      const k = inp.dataset.k, v = Math.min(+inp.max, Math.max(+inp.min, +inp.value || 0)); it.place[k] = v;
+      card.querySelectorAll(`input[data-k="${k}"]`).forEach(o => { if (o !== inp) o.value = v; }); scheduleBuild();
+    }));
+    card.querySelector('select[data-a=side]').addEventListener('change', e => {
+      it.place.side = e.target.value;
+      if (it.place.side === 'click' && !it.place.click) { setPlacing(true, it.id); renderPmItems(); return; }
+      it.place.w = placeFitW(it.place, it.art.width / it.art.height); it.place.x = 0; it.place.y = 0; pmItemsChanged();
+    });
+    card.querySelector('[data-a=place]').addEventListener('click', () => { setPlacing(!(S.placing && S.placeTarget === it.id), it.id); renderPmItems(); });
+    card.querySelector('[data-a=del]').addEventListener('click', () => { S.pmItems = S.pmItems.filter(o => o !== it); if (S.placeTarget === it.id) setPlacing(false); pmItemsChanged(); });
+    card.querySelector('[data-a=up]').addEventListener('click', () => { const i = S.pmItems.indexOf(it); if (i > 0) { S.pmItems.splice(i, 1); S.pmItems.splice(i - 1, 0, it); pmItemsChanged(); } });
+    const retext = () => { const a = textArt(it.text, it.font); if (a) { it.art = a; scheduleBuild(); } };
+    const ta = card.querySelector('textarea[data-a=text]'); if (ta) ta.addEventListener('input', () => { it.text = ta.value; retext(); });
+    if (fontSel) fontSel.addEventListener('change', () => { it.font = fontSel.value; retext(); });
+    // colours: the picker opens on click; a pick (or the plain colour box) sets that colour's filament
+    card.querySelectorAll('input[type=color]').forEach(ci => {
+      ci.addEventListener('click', e => { e.preventDefault(); openSpoolPicker(ci); });
+      ci.addEventListener('change', () => {
+        const sp = S.pickedSpool || null;
+        if (ci.dataset.c != null) { const c = it.colors[+ci.dataset.c]; c.hex = ci.value.toLowerCase(); c.spool = sp; } else { it.color = ci.value.toLowerCase(); it.spool = sp; }
+        renderPmItems(); renderTally(); scheduleBuild();
+      });
+    });
+  });
+}
+// the main text, when it has its own spot on the model rather than sitting by the picture
+const textOwnSpot = () => S.gen === 'paint' && $('tPos').value === 'click';
+function mainTextArt() { return textArt($('tText').value, $('tFont').value, +$('tSpace').value); }
+$('tPlace').addEventListener('click', () => { setPlacing(!(S.placing && S.placeTarget === 'text'), 'text'); });
+['tW', 'tRotP'].forEach(id => $(id).addEventListener('input', () => { if (S.pmTextPlace) { S.pmTextPlace.w = +$('tW').value; S.pmTextPlace.rot = +$('tRotP').value; } scheduleBuild(); }));
+$('tPos').addEventListener('change', () => {
+  if (S.gen !== 'paint' || $('tPos').value !== 'click') return;
+  // first time: start with the text on the far side, sized to fit, then wait for a click on the model
+  if (!S.pmTextPlace) { const ta = mainTextArt(); S.pmTextPlace = newPlace(); S.pmTextPlace.side = 'click'; S.pmTextPlace.w = ta ? Math.round(placeFitW(Object.assign({}, S.pmTextPlace, { side: 'front' }), ta.width / ta.height) * 0.7 * 2) / 2 : 30;
+    $('tW').value = S.pmTextPlace.w; $('tWNum').value = S.pmTextPlace.w; }
+  syncTextUI(); if (!S.pmTextPlace.click) setPlacing(true, 'text');
+});
+// place a piece of more art (or the main text) where the model was clicked
+function placeItemAt(hit) {
+  const p = hit.point, n = hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : new THREE.Vector3(0, -1, 0), m = S.model;
+  const it = S.placeTarget === 'text' ? null : S.pmItems.find(o => o.id === S.placeTarget);
+  const pl = it ? it.place : S.pmTextPlace; if (!pl) { setPlacing(false); return; }
+  const art = it ? it.art : mainTextArt();
+  if (pl.side === 'wrap') {
+    const [ax, ay] = m.wrapAxis; pl.turn = Math.round(Math.atan2(p.x - ax, -(p.y - ay)) * 180 / Math.PI); pl.x = 0; pl.y = Math.round((p.z - m.size[2] / 2) * 2) / 2;
+  } else {
+    const first = pl.side !== 'click' || !pl.click;
+    pl.side = 'click'; pl.click = { dir: [-n.x, -n.y, -n.z], center: [p.x, p.y, p.z], up: viewUp() }; pl.x = 0; pl.y = 0;
+    if (first && art) pl.w = placeFitW(pl, art.width / art.height);
+  }
+  if (!it) { $('tW').value = pl.w; $('tWNum').value = pl.w; }
+  setPlacing(false); renderPmItems(); scheduleBuild();
 }
 // Lay on face, like the slicer's: the clicked face turns to point straight down and the model sits on the plate on it
 function setLaying(on) {
@@ -2323,7 +2548,7 @@ function syncTextFil() {
   const sp = textSpool(); $('tSpool').textContent = sp ? spoolLabel(sp) : '';
 }
 function composite() {
-  if (!hasText()) return null;
+  if (!hasText() || textOwnSpot()) return null;
   const font = $('tFont').value, key = [S.prep, S.mirror, S.regions.length, $('tText').value, font, $('tPos').value, $('tSize').value, $('tSpace').value, $('tGap').value, S.gen === 'coin', S.fontsTick || 0].join('|');
   if (CMP && CMP.key === key) return CMP;
   CMP = makeComposite(mirroredPrep(), S.regions.length, S.gen === 'coin'); CMP.key = key;
@@ -2437,6 +2662,13 @@ function syncTextUI() {
   $('pmWField').querySelector('label').textContent = only ? 'Text width' : 'Art width';
   $('tGapField').hidden = $('tPos').value === 'over' || only;
   $('tHField').hidden = !raisedArt() || uniform();
+  // Paint a model: the text can also go anywhere on the model on its own
+  const paint = S.gen === 'paint';
+  $('tPosClick').hidden = !paint;
+  if (!paint && $('tPos').value === 'click') $('tPos').value = 'below';
+  const own = paint && $('tPos').value === 'click';
+  $('tClickBox').hidden = !own;
+  if (own) { $('tSizeField').hidden = true; $('tGapField').hidden = true; }
 }
 function textSizeReadout(mmPerPx) {
   const cmp = composite(), el = $('tSizeHint');
@@ -2558,7 +2790,12 @@ function swatchBg(r) { return r.spool ? swatchCss(r.spool) : r.filament; }
 function spoolForHex(c) {
   if ($('baseColor').value.toLowerCase() === c && S.baseSpool) return spoolLabel(S.baseSpool);
   const r = S.regions.find(o => o.merge === -1 && o.pixels > 0 && o.filament.toLowerCase() === c);
-  return r ? (r.spool ? spoolLabel(r.spool) : r.name) : c;
+  if (r) return r.spool ? spoolLabel(r.spool) : r.name;
+  if (S.gen === 'paint') for (const it of S.pmItems) {
+    if (it.kind === 'text' && it.color === c) return it.spool ? spoolLabel(it.spool) : 'Text';
+    const k = it.kind === 'pic' ? it.colors.find(o => o.hex === c) : null; if (k) return k.spool ? spoolLabel(k.spool) : k.name;
+  }
+  return c;
 }
 // which existing filament should a pick join? same spool > unassigned near color (takes the spool) > near color for custom picks
 function matchOwner(hex, spool, exclude) {
