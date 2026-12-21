@@ -330,6 +330,7 @@ input[type=color]:not([data-native]) { cursor: pointer; }
       <button type="button" role="tab" id="genDust" aria-selected="false"><b>Dust cover</b><small>Joystick disc, face down</small></button>
       <button type="button" role="tab" id="genSoap" aria-selected="false"><b>Soap holder plate</b><small>Slide-in front art</small></button>
       <button type="button" role="tab" id="genSign" aria-selected="false"><b>Sign</b><small>Wall sign, keyholes</small></button>
+      <button type="button" role="tab" id="genBox" aria-selected="false"><b>Box</b><small>Box + lid with art</small></button>
       <button type="button" role="tab" id="genPaint" aria-selected="false"><b>Paint a model</b><small>Art onto your STL or 3MF</small></button>
     </div>
     <p class="extlink"><a href="https://quikclicks.app/" target="_blank" rel="noopener noreferrer">Clicker maker <span aria-hidden="true">↗</span><span class="sr">(opens QuikClicks in a new tab)</span></a><a href="https://app.printhq.io/" target="_blank" rel="noopener noreferrer">PrintHQ Vault <span aria-hidden="true">↗</span><span class="sr">(opens in a new tab)</span></a></p>
@@ -593,6 +594,43 @@ input[type=color]:not([data-native]) { cursor: pointer; }
         <input type="range" id="bHoleY" min="4" max="40" step="0.5" value="8">
       </div>
       </div>
+      </div>
+      <div id="kBoxSec" hidden>
+      <div class="sub-h" style="margin-top:4px">Box (inside size)</div>
+      <div class="field">
+        <label for="bxW">Inside width</label><span class="num"><input type="number" id="bxWNum" min="10" max="300" step="1" value="80" inputmode="decimal" aria-label="Inside width"><span>mm</span></span>
+        <input type="range" id="bxW" min="10" max="300" step="1" value="80">
+      </div>
+      <div class="field">
+        <label for="bxD">Inside depth</label><span class="num"><input type="number" id="bxDNum" min="10" max="300" step="1" value="60" inputmode="decimal" aria-label="Inside depth"><span>mm</span></span>
+        <input type="range" id="bxD" min="10" max="300" step="1" value="60">
+      </div>
+      <div class="field">
+        <label for="bxH">Inside height</label><span class="num"><input type="number" id="bxHNum" min="5" max="250" step="1" value="40" inputmode="decimal" aria-label="Inside height"><span>mm</span></span>
+        <input type="range" id="bxH" min="5" max="250" step="1" value="40">
+      </div>
+      <div class="field">
+        <label for="bxWall">Wall thickness</label><span class="num"><input type="number" id="bxWallNum" min="1.2" max="6" step="0.1" value="2" inputmode="decimal" aria-label="Wall thickness"><span>mm</span></span>
+        <input type="range" id="bxWall" min="1.2" max="6" step="0.1" value="2">
+      </div>
+      <div class="field">
+        <label for="bxFloor">Floor thickness</label><span class="num"><input type="number" id="bxFloorNum" min="1" max="6" step="0.1" value="2" inputmode="decimal" aria-label="Floor thickness"><span>mm</span></span>
+        <input type="range" id="bxFloor" min="1" max="6" step="0.1" value="2">
+      </div>
+      <div class="field">
+        <label for="bxR">Corner rounding</label><span class="num"><input type="number" id="bxRNum" min="0" max="40" step="0.5" value="6" inputmode="decimal" aria-label="Corner rounding"><span>mm</span></span>
+        <input type="range" id="bxR" min="0" max="40" step="0.5" value="6">
+      </div>
+      <div class="sub-h">Lid</div>
+      <div class="field">
+        <label for="bxLip">Lip height</label><span class="num"><input type="number" id="bxLipNum" min="0" max="20" step="0.5" value="5" inputmode="decimal" aria-label="Lip height"><span>mm</span></span>
+        <input type="range" id="bxLip" min="0" max="20" step="0.5" value="5">
+      </div>
+      <div class="field">
+        <label for="bxClr">Lip clearance</label><span class="num"><input type="number" id="bxClrNum" min="0" max="1" step="0.05" value="0.25" inputmode="decimal" aria-label="Lip clearance"><span>mm</span></span>
+        <input type="range" id="bxClr" min="0" max="1" step="0.05" value="0.25">
+      </div>
+      <p class="hint">The lid sits on the box with a lip that fits inside the opening. Clearance is the gap on each side between lip and wall: about 0.2 mm for a snug fit, 0.3–0.4 mm for an easy one. The art goes on the lid, printed face down; the box prints open side up in the base filament. Both come in one file, side by side; no supports needed.</p>
       </div>
       <div id="kSignSec" hidden>
       <div class="sub-h" style="margin-top:4px">Sign size</div>
@@ -1342,10 +1380,10 @@ $('baseSel').addEventListener('change', () => {
 });
 
 // ---------- rim / border wall filament (may be a filament no art region uses) ----------
-const freshRimCustom = () => ({ tray: null, coin: null, keychain: null, magnet: null, coaster: null, bookmark: null, cookie: null, flat: null, dust: null, soap: null, sign: null, paint: null, coasterRim: null, filler: null, pattern: null });
+const freshRimCustom = () => ({ tray: null, coin: null, keychain: null, magnet: null, coaster: null, bookmark: null, cookie: null, flat: null, dust: null, soap: null, sign: null, box: null, paint: null, coasterRim: null, filler: null, pattern: null });
 S.rimCustom = freshRimCustom();
 // one filament slot per rim-like part; keychain, magnet and coaster share the surround/face selector
-const RIM_SEL = { tray: 'rimStyle', coin: 'cRimFil', keychain: 'kRimFil', magnet: 'kRimFil', coaster: 'kRimFil', bookmark: 'kRimFil', cookie: 'kRimFil', flat: 'kRimFil', dust: 'kRimFil', soap: 'kRimFil', sign: 'kRimFil', paint: 'kRimFil', coasterRim: 'qRimFil', pattern: 'pFil', filler: 'fFil' };
+const RIM_SEL = { tray: 'rimStyle', coin: 'cRimFil', keychain: 'kRimFil', magnet: 'kRimFil', coaster: 'kRimFil', bookmark: 'kRimFil', cookie: 'kRimFil', flat: 'kRimFil', dust: 'kRimFil', soap: 'kRimFil', sign: 'kRimFil', box: 'kRimFil', paint: 'kRimFil', coasterRim: 'qRimFil', pattern: 'pFil', filler: 'fFil' };
 function rimCustomLabel(g) { const c = S.rimCustom[g]; return c.spool ? spoolLabel(c.spool) : 'Custom ' + colorName(c.color).toLowerCase(); }
 const rimSelect = () => $(RIM_SEL[S.gen]);
 function rimFill(g) {
@@ -1469,6 +1507,7 @@ function artMmPerPx() {
   if (S.gen === 'cookie') return +$('ckSize').value / Math.max(p.width, p.height);
   if (S.gen === 'paint') return +$('pmW').value / p.width;
   if (S.gen === 'sign') { const m = 2 * +$('kMargin').value; return Math.max(0.01, Math.min((+$('sW').value - m) / p.width, (+$('sH').value - m) / p.height)) * +$('kScale').value / 100; }
+  if (S.gen === 'box') { const m = 2 * +$('kMargin').value, b = boxDims(); return Math.max(0.01, Math.min((b.W - m) / p.width, (b.D - m) / p.height)) * +$('kScale').value / 100; }
   if (S.gen === 'soap') { const m = 2 * +$('kMargin').value; return Math.max(0.01, Math.min((SOAP_PLATE.w - m) / p.width, (SOAP_PLATE.h - m) / p.height)) * +$('kScale').value / 100; }
   if (S.gen === 'bookmark') { const m = 2 * +$('kMargin').value; return Math.max(0.01, Math.min((+$('bWid').value - m) / p.width, (+$('bLen').value - m) / p.height)) * +$('kScale').value / 100; }
   if (FLAT.has(S.gen)) return Math.max(1, +$('kSize').value - 2 * (+$('kMargin').value + (S.gen === 'coaster' ? +$('qRimW').value : 0))) / Math.max(p.width, p.height) * (kcShape() === 'outline' ? 1 : 0.8 * +$('kScale').value / 100);
@@ -1546,9 +1585,10 @@ async function build() {
         gapMM: 2, edgeMM: Math.max(1.5, +$('kMargin').value * 0.4), layerId: PAT_ID } : null;
       if (pattern) layers.push({ id: PAT_ID, height: 1 });
       const res = C.buildKeychain(bprep, {
-        shape: kcShape(), sizeMM: g === 'bookmark' ? Math.max(+$('bLen').value, +$('bWid').value) : g === 'sign' ? Math.max(+$('sW').value, +$('sH').value) : g === 'soap' ? SOAP_PLATE.h : +$('kSize').value,
-        rectWMM: g === 'sign' ? +$('sW').value : g === 'soap' ? SOAP_PLATE.w : +$('bWid').value, rectHMM: g === 'sign' ? +$('sH').value : g === 'soap' ? SOAP_PLATE.h : +$('bLen').value,
-        cornerMM: g === 'sign' ? +$('sCorner').value : g === 'soap' ? 0 : +$('bCorner').value,
+        shape: kcShape(), sizeMM: g === 'bookmark' ? Math.max(+$('bLen').value, +$('bWid').value) : g === 'sign' ? Math.max(+$('sW').value, +$('sH').value) : g === 'soap' ? SOAP_PLATE.h : g === 'box' ? Math.max(boxDims().W, boxDims().D) : +$('kSize').value,
+        rectWMM: g === 'sign' ? +$('sW').value : g === 'soap' ? SOAP_PLATE.w : g === 'box' ? boxDims().W : +$('bWid').value, rectHMM: g === 'sign' ? +$('sH').value : g === 'soap' ? SOAP_PLATE.h : g === 'box' ? boxDims().D : +$('bLen').value,
+        cornerMM: g === 'sign' ? +$('sCorner').value : g === 'soap' ? 0 : g === 'box' ? boxDims().r : +$('bCorner').value,
+        lip: g === 'box' ? boxLip() : null,
         keyholes: g === 'sign' ? signKeyholes() : null,
         centerHole: g === 'dust' ? { diaMM: +$('dHole').value } : null,
         dovetail: g === 'soap' ? { backMM: 71 } : null,
@@ -1564,6 +1604,7 @@ async function build() {
         fill, layerOf, layers, marginLayer: sep ? KRIM_ID : -1,
         throughIds: throughOK() ? S.regions.map((r, i) => r.merge === -1 && r.through && r.pixels > 0 ? i : -1).filter(i => i >= 0) : [] }, triangulate);
       if (token !== S.buildToken) return;
+      if (g === 'box') addBoxBody(res);
       S.tray = res; showTray(res); textSizeReadout(res.mmPerPx);
       $('dims').textContent = `${res.size[0].toFixed(1)} × ${res.size[1].toFixed(1)} × ${res.height.toFixed(1)} mm`;
       ['dl3mf', 'dlOrca', 'dlZip', 'dlStl', 'sendOrca'].forEach(id => $(id).disabled = false);
@@ -1604,14 +1645,15 @@ async function build() {
   }
 }
 
-const RIM_ID = 32000, CRIM_ID = 32001, GAP_ID = 32002, KRIM_ID = 32003, TEXT_ID = 32004, QRIM_ID = 32006, FILL_ID = 32007, STAMP_ID = 32008, PAT_ID = 32009;
+const RIM_ID = 32000, CRIM_ID = 32001, GAP_ID = 32002, KRIM_ID = 32003, TEXT_ID = 32004, QRIM_ID = 32006, FILL_ID = 32007, STAMP_ID = 32008, PAT_ID = 32009, BOX_ID = 32010;
 function partList() {
   if (!S.tray) return [];
   const sp = s => s ? ' - ' + spoolLabel(s) : '';
   return S.tray.parts.map(p => {
     const g = { id: p.id, mesh: p.mesh, shapes: p.shapes, top: p.top };
-    if (p.id === 'base') return { ...g, name: (S.gen === 'cookie' ? 'Cutter' : S.gen === 'paint' ? (S.model ? S.model.name : 'Model') : 'Base') + sp(S.baseSpool), color: $('baseColor').value };
+    if (p.id === 'base') return { ...g, name: (S.gen === 'cookie' ? 'Cutter' : S.gen === 'box' ? 'Lid' : S.gen === 'paint' ? (S.model ? S.model.name : 'Model') : 'Base') + sp(S.baseSpool), color: $('baseColor').value };
     if (p.id === STAMP_ID) return { ...g, name: 'Stamp' + sp(S.baseSpool), color: $('baseColor').value };
+    if (p.id === BOX_ID) return { ...g, name: 'Box' + sp(S.baseSpool), color: $('baseColor').value };
     if (p.id === CRIM_ID) return { ...g, name: 'Rim' + sp(rimSpool('coin')), color: rimFill('coin') };
     if (p.id === RIM_ID) return { ...g, name: 'Border wall' + sp(rimSpool('tray')), color: rimFill('tray') };
     if (p.id === TEXT_ID) return { ...g, name: 'Text' + sp(textSpool()), color: textFill() };
@@ -1646,14 +1688,16 @@ const GEN = {
   paint: { title: 'Paint a model', suffix: '_painted', imgH: 1, smooth: 0.15 },
   dust: { title: 'Dust cover', suffix: '_dust_cover', imgH: 1, smooth: 0.12,
     flat: { kSize: 41.5, kThick: 1, kDepth: 0.6, kMargin: 1, kGaps: 4, kScale: 100, kOffX: 0, kOffY: 0, shape: 'circle', kRimFil: '-1', faceDown: true } },
+  box: { title: 'Box', suffix: '_box', imgH: 1, smooth: 0.15,
+    flat: { kSize: 84, kThick: 3, kDepth: 0.8, kMargin: 4, kGaps: 1, kScale: 100, kOffX: 0, kOffY: 0, shape: 'rect', kRimFil: '-1', faceDown: true } },
   sign: { title: 'Sign', suffix: '_sign', imgH: 1, smooth: 0.15,
     flat: { kSize: 240, kThick: 6, kDepth: 0.6, kMargin: 8, kGaps: 1, kScale: 100, kOffX: 0, kOffY: 0, shape: 'rect', kRimFil: '-1', faceDown: true } },
   soap: { title: 'Soap holder plate', suffix: '_soap_plate', imgH: 1, smooth: 0.15,
     flat: { kSize: 126, kThick: 3, kDepth: 1, kMargin: 3, kGaps: 1, kScale: 100, kOffX: 0, kOffY: 0, shape: 'rect', kRimFil: '-1', faceDown: true } },
 };
-const GEN_NAME = { tray: 'Trinket tray', coin: 'Coin & token', keychain: 'Keychain', magnet: 'Magnet', coaster: 'Coaster', bookmark: 'Bookmark', cookie: 'Cookie cutter', flat: 'Flat model', dust: 'Dust cover', soap: 'Hand soap holder plate', sign: 'Sign', paint: 'Paint a model' };
-const GEN_BTN = { tray: 'genTray', coin: 'genCoin', keychain: 'genKey', magnet: 'genMag', coaster: 'genCoast', bookmark: 'genBook', cookie: 'genCookie', flat: 'genFlat', dust: 'genDust', soap: 'genSoap', sign: 'genSign', paint: 'genPaint' };
-const FLAT = new Set(['keychain', 'magnet', 'coaster', 'bookmark', 'flat', 'dust', 'soap', 'sign']); // share the flat-model panel
+const GEN_NAME = { tray: 'Trinket tray', coin: 'Coin & token', keychain: 'Keychain', magnet: 'Magnet', coaster: 'Coaster', bookmark: 'Bookmark', cookie: 'Cookie cutter', flat: 'Flat model', dust: 'Dust cover', soap: 'Hand soap holder plate', sign: 'Sign', box: 'Box and lid', paint: 'Paint a model' };
+const GEN_BTN = { tray: 'genTray', coin: 'genCoin', keychain: 'genKey', magnet: 'genMag', coaster: 'genCoast', bookmark: 'genBook', cookie: 'genCookie', flat: 'genFlat', dust: 'genDust', soap: 'genSoap', sign: 'genSign', box: 'genBox', paint: 'genPaint' };
+const FLAT = new Set(['keychain', 'magnet', 'coaster', 'bookmark', 'flat', 'dust', 'soap', 'sign', 'box']); // share the flat-model panel
 const FLAT_IDS = ['kSize', 'kThick', 'kDepth', 'kMargin', 'kGaps', 'kScale', 'kOffX', 'kOffY'];
 function saveFlat(g) { const v = GEN[g].flat; FLAT_IDS.forEach(id => v[id] = +$(id).value); if (g !== 'bookmark') v.shape = kcShape(); v.kRimFil = $('kRimFil').value; v.faceDown = $('kFaceDown').checked; }
 function loadFlat(g) {
@@ -1665,7 +1709,7 @@ function loadFlat(g) {
 }
 // the soap holder's front plate: the print-tested blank plate (68 mm front face, 71 mm back, 3 mm, 126 mm long)
 const SOAP_PLATE = { w: 68, h: 126, t: 3 };
-function kcShape() { if (S.gen === 'bookmark' || S.gen === 'sign' || S.gen === 'soap') return 'rect'; return (document.querySelector('input[name=kShape]:checked') || {}).value || 'outline'; }
+function kcShape() { if (S.gen === 'bookmark' || S.gen === 'sign' || S.gen === 'soap' || S.gen === 'box') return 'rect'; return (document.querySelector('input[name=kShape]:checked') || {}).value || 'outline'; }
 function syncKcShape() {
   const s = kcShape(), g = S.gen;
   $('kGapsField').hidden = s !== 'outline'; $('kPlace').hidden = s === 'outline';
@@ -1674,8 +1718,8 @@ function syncKcShape() {
   $('kHoleFields').hidden = $('kHolePos').value === 'none';
   $('kRingSec').hidden = g !== 'keychain'; $('kMagSec').hidden = g !== 'magnet'; $('kCoastSec').hidden = g !== 'coaster';
   $('kFaceDownRow').hidden = g === 'coaster'; // the coaster rim stands above the face
-  $('kDustSec').hidden = g !== 'dust'; $('kSoapSec').hidden = g !== 'soap'; $('kSignSec').hidden = g !== 'sign'; $('kSizeField').querySelector('label').textContent = g === 'dust' ? 'Outside diameter' : 'Size (longest side)';
-  const bm = g === 'bookmark', sg = g === 'sign'; $('kBookSec').hidden = !bm; $('kShapeSec').hidden = bm || sg || g === 'soap'; $('kSizeField').hidden = bm || sg || g === 'soap'; $('kThickField').hidden = g === 'soap';
+  $('kDustSec').hidden = g !== 'dust'; $('kSoapSec').hidden = g !== 'soap'; $('kSignSec').hidden = g !== 'sign'; $('kBoxSec').hidden = g !== 'box'; $('kSizeField').querySelector('label').textContent = g === 'dust' ? 'Outside diameter' : 'Size (longest side)';
+  const bm = g === 'bookmark', sg = g === 'sign'; $('kBookSec').hidden = !bm; $('kShapeSec').hidden = bm || sg || g === 'soap' || g === 'box'; $('kSizeField').hidden = bm || sg || g === 'soap' || g === 'box'; $('kThickField').hidden = g === 'soap';
   $('bTasselFields').hidden = !$('bTassel').checked;
   $('kRimFilLbl').textContent = g === 'coaster' ? 'Face filament' : 'Surround filament';
   $('qPadFields').hidden = !$('qPad').checked;
@@ -1705,7 +1749,7 @@ function setGen(g) {
   if (g !== 'paint') { setPlacing(false); setLaying(false); }
   syncTextOnly();
   // Paint a model can start from the model (and text) alone, so its steps open before any image
-  ['sText', 's5'].forEach(id => enable(id, g === 'paint' || g === 'sign' || (g === 'soap' && id === 's5') || !!(S.prep && S.prep.labels))); // soap: the holder download works before any art; sign: text alone is enough // soap: the holder download works before any art
+  ['sText', 's5'].forEach(id => enable(id, g === 'paint' || g === 'sign' || g === 'box' || (g === 'soap' && id === 's5') || !!(S.prep && S.prep.labels))); // soap: the holder download works before any art; sign: text alone is enough // soap: the holder download works before any art
   $('baseWord').textContent = g === 'paint' ? 'Model' : 'Base';
   $('dlOrca').classList.toggle('primary', g === 'paint');
   if (!S.dlHintText) S.dlHintText = $('dlHint').innerHTML;
@@ -1736,6 +1780,28 @@ $('genFlat').addEventListener('click', () => setGen('flat'));
 $('genDust').addEventListener('click', () => setGen('dust'));
 $('genSoap').addEventListener('click', () => setGen('soap'));
 $('genSign').addEventListener('click', () => { setGen('sign'); syncTextOnly(); scheduleBuild(); });
+$('genBox').addEventListener('click', () => { setGen('box'); syncTextOnly(); scheduleBuild(); });
+['bxW', 'bxD', 'bxH', 'bxWall', 'bxFloor', 'bxR', 'bxLip', 'bxClr'].forEach(id => $(id).addEventListener('input', scheduleBuild));
+// box sizes: the inside is what is set; the outside (and the lid) adds the walls
+function boxDims() {
+  const wall = +$('bxWall').value, W = +$('bxW').value + 2 * wall, D = +$('bxD').value + 2 * wall;
+  return { W, D, wall, r: Math.min(+$('bxR').value, Math.min(W, D) / 2 - 0.5), floor: +$('bxFloor').value, H: +$('bxH').value + +$('bxFloor').value };
+}
+// the lid's lip: just inside the opening, clearance on every side, 1.6 mm wide (two lines with a 0.4 mm nozzle)
+function boxLip() {
+  const b = boxDims(), c = +$('bxClr').value, h = +$('bxLip').value; if (h <= 0) return null;
+  const ow = b.W - 2 * b.wall - 2 * c, od = b.D - 2 * b.wall - 2 * c;
+  return { outerW: ow, outerH: od, radiusMM: Math.max(0.3, b.r - b.wall - c), wallMM: Math.min(1.6, Math.min(ow, od) / 4), heightMM: h };
+}
+// the box itself, open side up, placed to the right of the lid; it keeps its orientation when the lid is flipped
+function addBoxBody(res) {
+  const b = boxDims(), body = C.buildBoxBody({ outerW: b.W, outerD: b.D, heightMM: b.H, wallMM: b.wall, floorMM: b.floor, radiusMM: b.r }, triangulate);
+  let x0 = 1e9, x1 = -1e9; for (const p of res.parts) { const q = p.mesh.positions; for (let i = 0; i < q.length; i += 3) { if (q[i] < x0) x0 = q[i]; if (q[i] > x1) x1 = q[i]; } }
+  const shift = x1 + 10 + b.W / 2, q = body.mesh.positions;
+  for (let i = 0; i < q.length; i += 3) q[i] += shift;
+  res.flipT = res.height; res.parts.push({ id: BOX_ID, mesh: body.mesh, shapes: [], top: b.H, noFlip: true });
+  res.size = [x1 + 10 + b.W - x0, Math.max(res.size[1], b.D)]; res.height = Math.max(res.height, b.H);
+}
 ['sW', 'sH', 'sCorner'].forEach(id => $(id).addEventListener('input', scheduleBuild));
 $('sKeys').addEventListener('change', () => { $('sLoopFields').hidden = $('sKeys').value !== 'loop'; scheduleBuild(); });
 ['sLoopHole', 'sLoopWall'].forEach(id => $(id).addEventListener('input', scheduleBuild));
@@ -1756,7 +1822,7 @@ $('genPaint').addEventListener('click', () => { setGen('paint'); if (!S.model) s
 // ---------- paint a model ----------
 // Text alone (no image): a blank stand-in picture for the text to sit on. A real image replaces it.
 function syncTextOnly() {
-  const want = (S.gen === 'paint' || S.gen === 'sign') && !S.img && (!!$('tText').value.trim() || (S.gen === 'paint' && S.pmItems.length > 0));
+  const want = (S.gen === 'paint' || S.gen === 'sign' || S.gen === 'box') && !S.img && (!!$('tText').value.trim() || (S.gen === 'paint' && S.pmItems.length > 0));
   if (want && !(S.prep && S.prep.textOnly)) {
     const n = 1000 * 1000;
     S.prep = { width: 1000, height: 1000, mask: new Uint8Array(n), labels: new Int16Array(n).fill(-1), data: new Uint8ClampedArray(n * 4), textOnly: true };
@@ -2502,7 +2568,7 @@ function pick3D(e) {
   if (part === PAT_ID) { pickRim('pattern'); return; }
   if (part === RIM_ID || part === CRIM_ID || part === GAP_ID || part === KRIM_ID) { pickRim(); return; }
   if (part === TEXT_ID) { pickText(); return; }
-  if (part === STAMP_ID || (S.gen === 'cookie' && part === 'base')) { pickBase(); return; }
+  if (part === STAMP_ID || part === BOX_ID || (S.gen === 'cookie' && part === 'base')) { pickBase(); return; }
   if (part === 'base' && S.gen === 'paint' && !m.toArt3) { pickBase(); return; }
   if ((part === 'base' || part === 'paint') && !onArtPixel(pt, m)) { pickBase(); return; }
   const [cx, cy] = buildCoords(pt, m);
@@ -3110,8 +3176,9 @@ function darkToLight() {
 function faceDownOn() { return FLAT.has(S.gen) && S.gen !== 'coaster' && $('kFaceDown').checked; }
 function exportParts() {
   const parts = partList(); if (!faceDownOn() || !S.tray) return parts;
-  const T = S.tray.height;
+  const T = S.tray.flipT || S.tray.height;
   return parts.map(p => {
+    if (p.id === BOX_ID) return p; // the box stays open side up
     const q = p.mesh.positions, o = new Float32Array(q.length);
     for (let i = 0; i < q.length; i += 3) { o[i] = -q[i]; o[i + 1] = q[i + 1]; o[i + 2] = T - q[i + 2]; }
     return { ...p, mesh: { positions: o, indices: p.mesh.indices } };

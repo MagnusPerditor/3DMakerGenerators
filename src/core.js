@@ -778,6 +778,24 @@
     return () => false;
   }
 
+  // a rounded rectangle outline (counter-clockwise), centred on (cx, cy)
+  function roundedRectLoop(cx, cy, w, h, r, seg) {
+    r = Math.max(0, Math.min(r, w / 2 - 0.01, h / 2 - 0.01)); seg = seg || Math.max(4, Math.round(r * 1.5));
+    const pts = [], corners = [[cx + w / 2 - r, cy - h / 2 + r, -Math.PI / 2], [cx + w / 2 - r, cy + h / 2 - r, 0], [cx - w / 2 + r, cy + h / 2 - r, Math.PI / 2], [cx - w / 2 + r, cy - h / 2 + r, Math.PI]];
+    for (const [x, y, a0] of corners) {
+      if (r <= 0.01) { pts.push([x, y]); continue; }
+      for (let k = 0; k <= seg; k++) { const a = a0 + (Math.PI / 2) * k / seg; pts.push([x + r * Math.cos(a), y + r * Math.sin(a)]); }
+    }
+    return pts;
+  }
+  // an open-top box: rounded-rectangle walls on a floor. Sizes are the outside, in mm; the box sits on z=0.
+  function buildBoxBody(o, triangulate) {
+    const W = o.outerW, D = o.outerD, H = o.heightMM, wall = o.wallMM, fl = o.floorMM, r = o.radiusMM;
+    const outer = roundedRectLoop(0, 0, W, D, r), inner = roundedRectLoop(0, 0, W - 2 * wall, D - 2 * wall, Math.max(0.3, r - wall));
+    const walls = extrudeShapes([{ outer, holes: [inner.slice().reverse()] }], 0, H, triangulate);
+    const floor = extrudeShapes([{ outer: roundedRectLoop(0, 0, W - 2 * wall + 0.1, D - 2 * wall + 0.1, Math.max(0.35, r - wall + 0.05)), holes: [] }], 0.01, fl, triangulate); // tucked into the walls so the two pieces merge
+    return { mesh: concatMeshes([walls, floor]), shells: [walls, floor] };
+  }
   function buildKeychain(prep, opts, triangulate) {
     const aw = prep.width, ah = prep.height, acx = (aw - 1) / 2, acy = (ah - 1) / 2;
     const S = opts.sizeMM, shape = opts.shape || 'outline', rimW = Math.max(0, opts.rimWidthMM || 0), m = Math.max(0, opts.marginMM) + rimW;
@@ -1165,6 +1183,19 @@
     // a dovetail plate (soap holder front plate): the board is the plate's front face; the long sides lean out to
     // the wider back so it slides in the holder's rails. The lean is added as a wedge along each side, overlapping
     // the body a little so the pieces fuse; below the colours it goes with the body, at colour depth with the face.
+    // a lid's lip: a rounded-rectangle ring under the lid that fits inside the box's opening. Built below z=0,
+    // then everything is lifted so the lip stands on the bed; the face-down flip puts the art on the bed instead.
+    let lipLift = 0;
+    if (opts.lip && opts.lip.heightMM > 0) {
+      const L = opts.lip, X0 = cx * res, Y0 = cy * res;
+      const outer = roundedRectLoop(X0, Y0, L.outerW, L.outerH, L.radiusMM), inner = roundedRectLoop(X0, Y0, L.outerW - 2 * L.wallMM, L.outerH - 2 * L.wallMM, Math.max(0.3, L.radiusMM - L.wallMM));
+      const ring = extrudeShapes([{ outer, holes: [inner.slice().reverse()] }], -L.heightMM, 0.01, triangulate);
+      const b = out.find(q => q.id === 'base') || (() => { const o = { id: 'base', mesh: null, shells: [], shapes: [], top: Tb }; out.unshift(o); return o; })();
+      b.shells = (b.shells || [b.mesh]).filter(Boolean).concat([ring]); b.mesh = concatMeshes(b.shells);
+      lipLift = L.heightMM;
+      for (const o of out) { for (const m of (o.shells || [o.mesh])) { const q = m.positions; for (let i = 2; i < q.length; i += 3) q[i] += lipLift; }
+        if (o.shells) o.mesh = concatMeshes(o.shells); o.top += lipLift; }
+    }
     if (opts.dovetail && opts.dovetail.backMM > bw) {
       const X0 = cx * res, Y0 = cy * res - bh / 2, Y1 = cy * res + bh / 2, hf = bw / 2, hb = opts.dovetail.backMM / 2, ov = 0.5;
       const yz = (prof, ya, yb) => { const m = extrudeShapes([{ outer: prof, holes: [] }], ya, yb, triangulate), p = m.positions;
@@ -1211,7 +1242,7 @@
     // final mm -> grid mm: X_grid = X + mx - cx*res ; Y_grid = Y + my - (H-1-cy)*res
     const ox = mx - cx * res, oy = my - (H - 1 - cy) * res;
     const toArt = (X, Y) => [((X + ox) - artCX) / kArt + acx, acy - ((Y + oy) - artCY) / kArt];
-    let zTop = T + lift; for (const o of out) if (o.top > zTop) zTop = o.top;
+    let zTop = T + lift + lipLift; for (const o of out) if (o.top > zTop) zTop = o.top;
     return { parts: out, size: [x1 - x0, y1 - y0], height: zTop, mmPerPx: kArt, hole: !!P, pockets: pockets.length, pauseZ, fillers, thinFixed, thinChanged, warnings, map: { toArt } };
   }
 
@@ -1733,6 +1764,6 @@
   }
   function mode7(a) { const m = new Map(); let best = a[6], bn = 0; for (const s of a) { const c = (m.get(s) || 0) + 1; m.set(s, c); if (c > bn) { bn = c; best = s; } } return best; }
 
-  const api = { loadMesh, paintMesh, paintStrings, makeProjector, unzip, parseSTL, amfXML, orca3MF, orca3MFFiles, buildCookie, buildKeychain, buildCoin, artRadiusPx, simplifyClusters, componentAt, removeBackground, cropAndScale, kmeans, modeFilter, mergeSmall, regionStats, buildTray, stlBinary, threeMF, zip, hex, _ms: marchingSquares, _shapes: loopsToShapes, _edt: edt };
+  const api = { buildBoxBody, roundedRectLoop, loadMesh, paintMesh, paintStrings, makeProjector, unzip, parseSTL, amfXML, orca3MF, orca3MFFiles, buildCookie, buildKeychain, buildCoin, artRadiusPx, simplifyClusters, componentAt, removeBackground, cropAndScale, kmeans, modeFilter, mergeSmall, regionStats, buildTray, stlBinary, threeMF, zip, hex, _ms: marchingSquares, _shapes: loopsToShapes, _edt: edt };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TrayCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);
