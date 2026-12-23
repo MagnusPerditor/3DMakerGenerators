@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### New
-- **Box generator.** A rounded box with a lid, in one file. Set the inside width, depth and height, the wall and floor thickness and the corner rounding. The lid carries the art (picture, text or both), inlaid and printed face down; a lip under it fits inside the box's opening, with an adjustable clearance (0.25 mm by default). The box prints open side up in the base filament, beside the lid. Neither needs supports.
+- **Box generator.** A rounded box with a lid, in one file. Set the inside width, depth and height, the wall and floor thickness and the corner rounding. The lid carries the art (picture, text or both), inlaid and printed face down; a lip under it fits inside the box's opening, with an adjustable clearance (0.25 mm by default). The box prints open side up in the base filament, beside the lid. Neither needs supports. The box and a plain lid show as soon as you pick Box, so art is optional.
 
 ## 2.2.0
 

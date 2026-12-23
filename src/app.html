@@ -1822,7 +1822,7 @@ $('genPaint').addEventListener('click', () => { setGen('paint'); if (!S.model) s
 // ---------- paint a model ----------
 // Text alone (no image): a blank stand-in picture for the text to sit on. A real image replaces it.
 function syncTextOnly() {
-  const want = (S.gen === 'paint' || S.gen === 'sign' || S.gen === 'box') && !S.img && (!!$('tText').value.trim() || (S.gen === 'paint' && S.pmItems.length > 0));
+  const want = (S.gen === 'paint' || S.gen === 'sign' || S.gen === 'box') && !S.img && (S.gen === 'box' || !!$('tText').value.trim() || (S.gen === 'paint' && S.pmItems.length > 0)); // a box is worth showing with no art at all
   if (want && !(S.prep && S.prep.textOnly)) {
     const n = 1000 * 1000;
     S.prep = { width: 1000, height: 1000, mask: new Uint8Array(n), labels: new Int16Array(n).fill(-1), data: new Uint8ClampedArray(n * 4), textOnly: true };
